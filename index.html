@@ -1,0 +1,3514 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>TERRA-SCULPT.IO</title>
+  <meta name="description" content="An endless single-player geometric world-sculpting cosmic IO game in a single self-contained HTML file." />
+  <meta property="og:title" content="TERRA-SCULPT.IO" />
+  <meta property="og:description" content="An endless single-player geometric world-sculpting cosmic IO game in a single self-contained HTML file." />
+  <meta property="og:type" content="website" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <style>
+    :root {
+      --bg-void: #07090f;
+      --surface: rgba(13, 18, 30, 0.82);
+      --surface-solid: #0f1523;
+      --surface-hover: rgba(30, 41, 59, 0.72);
+      --border-hairline: rgba(148, 163, 184, 0.16);
+      --border-strong: rgba(148, 163, 184, 0.28);
+      --text-primary: #f1f5f9;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+      --accent-amber: #f59e0b;
+      --accent-amber-soft: rgba(245, 158, 11, 0.16);
+      --accent-cyan: #38bdf8;
+      --accent-cyan-soft: rgba(56, 189, 248, 0.16);
+      --danger: #ef4444;
+      --danger-soft: rgba(239, 68, 68, 0.15);
+      --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", "Noto Sans Arabic", "Noto Sans CJK SC", sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: var(--bg-void);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+    }
+
+    #game-canvas {
+      display: block;
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+      cursor: crosshair;
+    }
+
+    .tabular {
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Top Thin Translucent HUD */
+    #hud-top {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 46px;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 0 16px;
+      background: var(--surface);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border-hairline);
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+
+    #hud-top.hidden {
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(-8px);
+    }
+
+    .hud-brand {
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: var(--text-primary);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .hud-metrics {
+      display: flex;
+      align-items: center;
+      gap: 18px;
+      min-width: 0;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+
+    .hud-metrics::-webkit-scrollbar {
+      display: none;
+    }
+
+    .metric-item {
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .metric-label {
+      font-size: 12px;
+      color: var(--text-secondary);
+      font-weight: 500;
+    }
+
+    .metric-value {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text-primary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .metric-value.accent {
+      color: var(--accent-amber);
+    }
+
+    .metric-sep {
+      width: 1px;
+      height: 16px;
+      background: var(--border-hairline);
+      flex-shrink: 0;
+    }
+
+    .stage-progress-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .stage-bar-track {
+      width: 68px;
+      height: 4px;
+      background: rgba(148, 163, 184, 0.18);
+      border-radius: 2px;
+      overflow: hidden;
+    }
+
+    .stage-bar-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--accent-cyan);
+      transition: width 0.15s ease-out;
+    }
+
+    .hud-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .icon-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      height: 32px;
+      min-width: 32px;
+      padding: 0 10px;
+      background: transparent;
+      color: var(--text-secondary);
+      border: 1px solid transparent;
+      border-radius: 6px;
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .icon-btn:hover {
+      color: var(--text-primary);
+      background: var(--surface-hover);
+      border-color: var(--border-hairline);
+    }
+
+    .icon-btn:focus-visible,
+    .btn:focus-visible {
+      outline: 2px solid var(--accent-cyan);
+      outline-offset: 2px;
+    }
+
+    .icon-btn svg {
+      width: 16px;
+      height: 16px;
+      flex-shrink: 0;
+    }
+
+    /* Bottom Action Bar (Pull Pulse + Subtle Controls Hint) */
+    #hud-bottom {
+      position: fixed;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+    }
+
+    #hud-bottom.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    #pulse-btn {
+      pointer-events: auto;
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      height: 44px;
+      padding: 0 22px;
+      background: var(--surface);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      overflow: hidden;
+      transition: transform 0.12s ease, border-color 0.15s ease, opacity 0.15s ease;
+    }
+
+    #pulse-btn:active {
+      transform: scale(0.97);
+    }
+
+    #pulse-btn.ready {
+      border-color: var(--accent-cyan);
+    }
+
+    #pulse-btn:disabled {
+      opacity: 0.65;
+      cursor: default;
+    }
+
+    #pulse-fill {
+      position: absolute;
+      inset-block: 0;
+      inset-inline-start: 0;
+      width: 0%;
+      background: var(--accent-cyan-soft);
+      z-index: 0;
+      transition: width 0.1s linear;
+    }
+
+    #pulse-btn span, #pulse-btn svg {
+      position: relative;
+      z-index: 1;
+    }
+
+    .controls-hint {
+      font-size: 12px;
+      color: var(--text-muted);
+      background: rgba(7, 9, 15, 0.6);
+      padding: 3px 10px;
+      border-radius: 4px;
+      white-space: nowrap;
+      text-align: center;
+    }
+
+    /* Notification Toast */
+    #toast-banner {
+      position: fixed;
+      top: 62px;
+      left: 50%;
+      transform: translate(-50%, -10px);
+      z-index: 25;
+      padding: 8px 18px;
+      background: var(--surface);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--border-strong);
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-primary);
+      opacity: 0;
+      pointer-events: none;
+      white-space: nowrap;
+      transition: opacity 0.22s ease, transform 0.22s ease;
+    }
+
+    #toast-banner.visible {
+      opacity: 1;
+      transform: translate(-50%, 0);
+    }
+
+    #toast-banner.amber {
+      border-color: var(--accent-amber);
+      color: #fde68a;
+    }
+
+    #toast-banner.cyan {
+      border-color: var(--accent-cyan);
+      color: #bae6fd;
+    }
+
+    /* Overlays & Modals */
+    .overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: rgba(5, 7, 12, 0.82);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      opacity: 1;
+      transition: opacity 0.2s ease;
+    }
+
+    .overlay.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .panel {
+      width: 100%;
+      max-width: 780px;
+      max-height: min(88vh, 680px);
+      display: flex;
+      flex-direction: column;
+      background: var(--surface-solid);
+      border: 1px solid var(--border-strong);
+      border-radius: 10px;
+      overflow: hidden;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+    }
+
+    .panel.narrow {
+      max-width: 460px;
+    }
+
+    .panel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 18px 22px;
+      border-bottom: 1px solid var(--border-hairline);
+    }
+
+    .panel-title-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .panel-title {
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      color: var(--text-primary);
+    }
+
+    .panel-subtitle {
+      font-size: 13px;
+      color: var(--text-secondary);
+    }
+
+    .panel-body {
+      padding: 18px 22px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .search-input {
+      width: 100%;
+      height: 42px;
+      padding: 0 14px;
+      background: rgba(7, 9, 15, 0.75);
+      border: 1px solid var(--border-strong);
+      border-radius: 6px;
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 14px;
+      outline: none;
+      transition: border-color 0.15s ease;
+    }
+
+    .search-input:focus {
+      border-color: var(--accent-cyan);
+    }
+
+    .lang-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+      gap: 8px;
+      max-height: 420px;
+      overflow-y: auto;
+      padding-inline-end: 4px;
+    }
+
+    .lang-card {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 2px;
+      padding: 10px 12px;
+      min-height: 52px;
+      background: rgba(255, 255, 255, 0.025);
+      border: 1px solid var(--border-hairline);
+      border-radius: 6px;
+      color: var(--text-primary);
+      font-family: inherit;
+      text-align: start;
+      cursor: pointer;
+      transition: background-color 0.14s ease, border-color 0.14s ease;
+    }
+
+    .lang-card:hover {
+      background: rgba(56, 189, 248, 0.08);
+      border-color: rgba(56, 189, 248, 0.45);
+    }
+
+    .lang-card.active {
+      background: var(--accent-cyan-soft);
+      border-color: var(--accent-cyan);
+    }
+
+    .lang-native {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text-primary);
+      line-height: 1.3;
+    }
+
+    .lang-en {
+      font-size: 12px;
+      color: var(--text-secondary);
+      line-height: 1.2;
+    }
+
+    .empty-msg {
+      padding: 28px 12px;
+      text-align: center;
+      color: var(--text-secondary);
+      font-size: 14px;
+    }
+
+    /* Settings & Title Rows */
+    .setting-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--border-hairline);
+    }
+
+    .setting-row:last-child {
+      border-bottom: none;
+    }
+
+    .setting-label {
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--text-primary);
+    }
+
+    .segmented {
+      display: inline-flex;
+      background: rgba(7, 9, 15, 0.7);
+      border: 1px solid var(--border-hairline);
+      border-radius: 6px;
+      padding: 2px;
+      gap: 2px;
+    }
+
+    .seg-btn {
+      height: 30px;
+      padding: 0 10px;
+      border: none;
+      border-radius: 4px;
+      background: transparent;
+      color: var(--text-secondary);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 0.14s ease, color 0.14s ease;
+    }
+
+    .seg-btn.active {
+      background: var(--accent-cyan-soft);
+      color: #e0f2fe;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      height: 42px;
+      padding: 0 20px;
+      border-radius: 6px;
+      border: 1px solid var(--border-strong);
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
+    }
+
+    .btn:hover {
+      background: rgba(255, 255, 255, 0.08);
+    }
+
+    .btn:active {
+      transform: scale(0.98);
+    }
+
+    .btn-primary {
+      background: var(--accent-amber);
+      border-color: var(--accent-amber);
+      color: #090d16;
+    }
+
+    .btn-primary:hover {
+      background: #fbbf24;
+      border-color: #fbbf24;
+    }
+
+    .btn-danger {
+      background: var(--danger-soft);
+      border-color: rgba(239, 68, 68, 0.45);
+      color: #fecaca;
+    }
+
+    .btn-danger:hover {
+      background: rgba(239, 68, 68, 0.25);
+    }
+
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .btn-row .btn {
+      flex: 1 1 auto;
+    }
+
+    .title-hero {
+      text-align: center;
+      padding: 12px 0 4px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .title-mark {
+      width: 64px;
+      height: 64px;
+    }
+
+    .title-name {
+      font-size: 28px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      color: var(--text-primary);
+    }
+
+    .title-desc {
+      font-size: 14px;
+      color: var(--text-secondary);
+      max-width: 360px;
+      line-height: 1.5;
+    }
+
+    .title-stats {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      font-size: 13px;
+      color: var(--text-secondary);
+      padding-top: 4px;
+    }
+
+    /* Virtual Joystick */
+    #joystick-zone {
+      position: fixed;
+      inset-inline-start: 24px;
+      bottom: 24px;
+      width: 124px;
+      height: 124px;
+      z-index: 18;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      touch-action: none;
+    }
+
+    #joystick-zone.active {
+      display: flex;
+    }
+
+    .joy-base {
+      width: 112px;
+      height: 112px;
+      border-radius: 50%;
+      background: rgba(15, 21, 35, 0.48);
+      border: 1.5px solid rgba(148, 163, 184, 0.26);
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .joy-knob {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      background: rgba(56, 189, 248, 0.32);
+      border: 1.5px solid var(--accent-cyan);
+      transform: translate(0px, 0px);
+      pointer-events: none;
+    }
+
+    @media (max-width: 720px) {
+      #hud-top {
+        padding: 0 10px;
+        gap: 8px;
+      }
+      .hud-brand {
+        display: none;
+      }
+      .hud-metrics {
+        gap: 12px;
+      }
+      .stage-bar-track {
+        width: 42px;
+      }
+      .icon-btn span.btn-label {
+        display: none;
+      }
+      .controls-hint {
+        display: none;
+      }
+      #hud-bottom {
+        bottom: 20px;
+        inset-inline-end: 20px;
+        left: auto;
+        transform: none;
+        align-items: flex-end;
+      }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="game-canvas" aria-label="TERRA-SCULPT.IO"></canvas>
+
+  <!-- Top Translucent HUD -->
+  <header id="hud-top" class="hidden">
+    <div class="hud-brand">TERRA-SCULPT.IO</div>
+    <div class="hud-metrics">
+      <div class="metric-item">
+        <span class="metric-label" id="lbl-mass">Mass</span>
+        <span class="metric-value accent tabular" id="val-mass">0</span>
+      </div>
+      <div class="metric-sep"></div>
+      <div class="stage-progress-wrap">
+        <div class="metric-item">
+          <span class="metric-label" id="lbl-stage">Stage</span>
+          <span class="metric-value tabular" id="val-stage">1</span>
+        </div>
+        <div class="stage-bar-track" aria-hidden="true">
+          <div class="stage-bar-fill" id="stage-bar"></div>
+        </div>
+      </div>
+      <div class="metric-sep"></div>
+      <div class="metric-item">
+        <span class="metric-label" id="lbl-blocks">Merged</span>
+        <span class="metric-value tabular" id="val-blocks">0</span>
+      </div>
+      <div class="metric-sep"></div>
+      <div class="metric-item">
+        <span class="metric-label" id="lbl-best">Best</span>
+        <span class="metric-value tabular" id="val-best">0</span>
+      </div>
+    </div>
+    <div class="hud-actions">
+      <button type="button" class="icon-btn" id="btn-sound" title="Sound">
+        <svg id="icon-sound-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+        <svg id="icon-sound-off" style="display:none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>
+        <span class="btn-label" id="lbl-sound-btn">Sound On</span>
+      </button>
+      <button type="button" class="icon-btn" id="btn-lang-open" title="Language">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+        <span class="btn-label" id="lbl-lang-code">EN</span>
+      </button>
+      <button type="button" class="icon-btn" id="btn-settings-open" title="Settings">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 19 6 19 18 12 22 5 18 5 6 12 2"/><circle cx="12" cy="12" r="3"/></svg>
+        <span class="btn-label" id="lbl-settings-btn">Settings</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Toast Banner -->
+  <div id="toast-banner" role="status" aria-live="polite"></div>
+
+  <!-- On-Screen Virtual Joystick -->
+  <div id="joystick-zone" aria-hidden="true">
+    <div class="joy-base" id="joy-base">
+      <div class="joy-knob" id="joy-knob"></div>
+    </div>
+  </div>
+
+  <!-- Bottom Pull Pulse Control -->
+  <div id="hud-bottom" class="hidden">
+    <button type="button" id="pulse-btn">
+      <span id="pulse-fill"></span>
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 22 12 12 22 2 12 12 2"/><circle cx="12" cy="12" r="3"/></svg>
+      <span id="lbl-pulse">Pull Pulse</span>
+      <span class="tabular" id="val-pulse">100%</span>
+    </button>
+    <div class="controls-hint" id="lbl-controls-hint">Move: Mouse / Touch / WASD · Pull Pulse: Space / Shift</div>
+  </div>
+
+  <!-- 50+ Languages Selection Modal -->
+  <section id="lang-overlay" class="overlay">
+    <div class="panel">
+      <div class="panel-header">
+        <div class="panel-title-wrap">
+          <h1 class="panel-title" id="lbl-choose-lang">TERRA-SCULPT.IO · Choose Language (62)</h1>
+          <p class="panel-subtitle" id="lbl-choose-sub">Select your language to begin</p>
+        </div>
+        <button type="button" class="icon-btn hidden" id="btn-lang-close">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div class="panel-body">
+        <input type="search" id="lang-search" class="search-input" placeholder="Search language..." autocomplete="off" />
+        <div class="lang-grid" id="lang-grid"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Title / Start Overlay -->
+  <section id="title-overlay" class="overlay hidden">
+    <div class="panel narrow">
+      <div class="panel-body">
+        <div class="title-hero">
+          <svg class="title-mark" viewBox="0 0 80 80" fill="none">
+            <polygon points="40,6 70,23 70,57 40,74 10,57 10,23" stroke="#38bdf8" stroke-width="2" fill="rgba(56,189,248,0.08)"/>
+            <polygon points="40,16 61,28 61,52 40,64 19,52 19,28" stroke="#f59e0b" stroke-width="2" fill="rgba(245,158,11,0.12)"/>
+            <polygon points="40,26 52,40 40,54 28,40" fill="#f59e0b"/>
+            <ellipse cx="40" cy="40" rx="35" ry="12" transform="rotate(-24 40 40)" stroke="rgba(241,245,249,0.4)" stroke-width="1.5"/>
+          </svg>
+          <h2 class="title-name">TERRA-SCULPT.IO</h2>
+          <p class="title-desc" id="lbl-title-subtitle">Endless Geometric World Sculpting</p>
+          <div class="title-stats" id="title-saved-stats"></div>
+        </div>
+        <div class="btn-row">
+          <button type="button" class="btn btn-primary" id="btn-play-primary">Start Sculpting</button>
+          <button type="button" class="btn hidden" id="btn-play-new">New World</button>
+        </div>
+        <div class="btn-row">
+          <button type="button" class="btn" id="btn-title-lang">Language</button>
+          <button type="button" class="btn" id="btn-title-settings">Settings</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Settings / Pause Overlay -->
+  <section id="settings-overlay" class="overlay hidden">
+    <div class="panel narrow">
+      <div class="panel-header">
+        <h2 class="panel-title" id="lbl-settings-title">Settings</h2>
+        <button type="button" class="icon-btn" id="btn-settings-close">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div class="panel-body">
+        <div class="setting-row">
+          <span class="setting-label" id="lbl-set-sound">Sound Effects</span>
+          <button type="button" class="btn" id="btn-set-sound" style="height:34px;padding:0 14px;font-size:13px;">Sound On</button>
+        </div>
+        <div class="setting-row">
+          <span class="setting-label" id="lbl-set-joy">On-Screen Joystick</span>
+          <div class="segmented" id="seg-joy">
+            <button type="button" class="seg-btn" data-joy="auto" id="joy-opt-auto">Auto</button>
+            <button type="button" class="seg-btn" data-joy="on" id="joy-opt-on">On</button>
+            <button type="button" class="seg-btn" data-joy="off" id="joy-opt-off">Off</button>
+          </div>
+        </div>
+        <div class="setting-row">
+          <span class="setting-label" id="lbl-set-steer">Pointer Steering</span>
+          <div class="segmented" id="seg-steer">
+            <button type="button" class="seg-btn" data-steer="hover" id="steer-opt-hover">Follow Cursor</button>
+            <button type="button" class="seg-btn" data-steer="drag" id="steer-opt-drag">Hold to Steer</button>
+          </div>
+        </div>
+        <div class="setting-row">
+          <span class="setting-label" id="lbl-set-lang">Language</span>
+          <button type="button" class="btn" id="btn-set-lang" style="height:34px;padding:0 14px;font-size:13px;">English</button>
+        </div>
+        <div class="btn-row" style="margin-top:6px;">
+          <button type="button" class="btn btn-primary" id="btn-resume">Resume</button>
+          <button type="button" class="btn" id="btn-restart-run">New World</button>
+        </div>
+        <div class="btn-row" id="reset-row">
+          <button type="button" class="btn btn-danger" id="btn-reset-all">Reset All Progress</button>
+        </div>
+        <div class="btn-row hidden" id="reset-confirm-row">
+          <button type="button" class="btn btn-danger" id="btn-reset-confirm">Confirm Reset?</button>
+          <button type="button" class="btn" id="btn-reset-cancel">Cancel</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+<script>
+(function () {
+  "use strict";
+
+  /* =========================================================================
+     1. 62-LANGUAGE COMPLETE LOCALIZATION SYSTEM
+     ========================================================================= */
+  const KEYS = [
+    "subtitle", "chooseLang", "searchLang", "noLangFound", "startGame",
+    "continueGame", "newWorld", "mass", "stage", "blocks",
+    "best", "pulse", "soundOn", "soundOff", "language",
+    "settings", "close", "joystick", "auto", "on",
+    "off", "steerMode", "steerHover", "steerDrag", "resetBest",
+    "resetConfirm", "cancel", "controlsHint", "stageReached", "layerFormed",
+    "newRecord", "cycle", "paused", "resume",
+    "mat_basalt", "mat_granite", "mat_alloy", "mat_crystal",
+    "mat_ice", "mat_nebula", "mat_ring", "mat_star",
+    "stg_0", "stg_1", "stg_2", "stg_3", "stg_4",
+    "stg_5", "stg_6", "stg_7", "stg_8", "stg_9"
+  ];
+
+  // [code, nativeName, englishName, rtl]
+  const LANGUAGES = [
+    ["ar", "العربية", "Arabic", true],
+    ["en", "English", "English", false],
+    ["es", "Español", "Spanish", false],
+    ["fr", "Français", "French", false],
+    ["de", "Deutsch", "German", false],
+    ["zh", "中文 (简体)", "Chinese (Simplified)", false],
+    ["zh-TW", "中文 (繁體)", "Chinese (Traditional)", false],
+    ["ja", "日本語", "Japanese", false],
+    ["ko", "한국어", "Korean", false],
+    ["ru", "Русский", "Russian", false],
+    ["pt", "Português", "Portuguese", false],
+    ["it", "Italiano", "Italian", false],
+    ["tr", "Türkçe", "Turkish", false],
+    ["hi", "हिन्दी", "Hindi", false],
+    ["bn", "বাংলা", "Bengali", false],
+    ["ur", "اردو", "Urdu", true],
+    ["fa", "فارسی", "Persian", true],
+    ["he", "עברית", "Hebrew", true],
+    ["id", "Bahasa Indonesia", "Indonesian", false],
+    ["ms", "Bahasa Melayu", "Malay", false],
+    ["vi", "Tiếng Việt", "Vietnamese", false],
+    ["th", "ไทย", "Thai", false],
+    ["nl", "Nederlands", "Dutch", false],
+    ["pl", "Polski", "Polish", false],
+    ["uk", "Українська", "Ukrainian", false],
+    ["ro", "Română", "Romanian", false],
+    ["el", "Ελληνικά", "Greek", false],
+    ["cs", "Čeština", "Czech", false],
+    ["sv", "Svenska", "Swedish", false],
+    ["da", "Dansk", "Danish", false],
+    ["no", "Norsk", "Norwegian", false],
+    ["fi", "Suomi", "Finnish", false],
+    ["hu", "Magyar", "Hungarian", false],
+    ["sk", "Slovenčina", "Slovak", false],
+    ["bg", "Български", "Bulgarian", false],
+    ["hr", "Hrvatski", "Croatian", false],
+    ["sr", "Српски", "Serbian", false],
+    ["sl", "Slovenščina", "Slovenian", false],
+    ["lt", "Lietuvių", "Lithuanian", false],
+    ["lv", "Latviešu", "Latvian", false],
+    ["et", "Eesti", "Estonian", false],
+    ["ca", "Català", "Catalan", false],
+    ["eu", "Euskara", "Basque", false],
+    ["gl", "Galego", "Galician", false],
+    ["ta", "தமிழ்", "Tamil", false],
+    ["te", "తెలుగు", "Telugu", false],
+    ["mr", "मराठी", "Marathi", false],
+    ["gu", "ગુજરાતી", "Gujarati", false],
+    ["kn", "ಕನ್ನಡ", "Kannada", false],
+    ["ml", "മലയാളം", "Malayalam", false],
+    ["pa", "ਪੰਜਾਬੀ", "Punjabi", false],
+    ["sw", "Kiswahili", "Swahili", false],
+    ["am", "አማርኛ", "Amharic", false],
+    ["az", "Azərbaycan", "Azerbaijani", false],
+    ["kk", "Қазақша", "Kazakh", false],
+    ["uz", "Oʻzbekcha", "Uzbek", false],
+    ["ka", "ქართული", "Georgian", false],
+    ["hy", "Հայերեն", "Armenian", false],
+    ["mn", "Монгол", "Mongolian", false],
+    ["fil", "Filipino", "Filipino", false],
+    ["ps", "پښتو", "Pashto", true],
+    ["ku", "کوردی", "Kurdish (Sorani)", true]
+  ];
+
+  // Complete translations indexed identically to KEYS (52 strings per language)
+  const T = {
+    en: [
+      "Endless Geometric World Sculpting", "Choose Language", "Search language...", "No matching language found", "Start Sculpting",
+      "Continue World", "New World", "Mass", "Stage", "Merged",
+      "Best", "Pull Pulse", "Sound On", "Muted", "Language",
+      "Settings", "Close", "On-Screen Joystick", "Auto", "On",
+      "Off", "Pointer Steering", "Follow Cursor", "Hold to Steer", "Reset All Progress",
+      "Confirm Reset?", "Cancel", "Move: Mouse / Touch / WASD · Pull Pulse: Space / Shift", "Cosmic Stage Reached", "New Geometric Layer Formed",
+      "New Best Record", "Cycle", "Paused", "Resume",
+      "Basalt Rock", "Granite Slab", "Metallic Alloy", "Crystal Shard",
+      "Cryo-Ice Prism", "Nebula Cloud", "Orbital Ring", "Starlight Core",
+      "Proto-Core Void", "Basalt Belt", "Granite Archipelago", "Metallic Forge", "Crystalline Expanse",
+      "Cryo-Nebula Drift", "Ringed Leviathan", "Solar Corona", "Galactic Vortex", "Infinite Continuum"
+    ],
+    ar: [
+      "نحت العوالم الهندسية في فضاء لا ينتهي", "اختر اللغة", "ابحث عن اللغة...", "لم يتم العثور على لغة مطابقة", "ابدأ النحت",
+      "متابعة العالم", "عالم جديد", "الكتلة", "المرحلة", "القطع المدموجة",
+      "الأعلى", "نبضة السحب", "الصوت مفعل", "مكتوم", "اللغة",
+      "الإعدادات", "إغلاق", "عصا التحكم على الشاشة", "تلقائي", "تشغيل",
+      "إيقاف", "التحكم بالمؤشر", "تتبع المؤشر", "السحب بالضغط", "إعادة ضبط التقدم بالكامل",
+      "تأكيد إعادة الضبط؟", "إلغاء", "الحركة: الماوس / اللمس / WASD · نبضة السحب: Space / Shift", "تم بلوغ مرحلة كونية جديدة", "تم تشكيل طبقة هندسية جديدة",
+      "رقم قياسي جديد", "الدورة", "متوقف مؤقتًا", "استئناف",
+      "صخر البازلت", "لوح الجرانيت", "سبيكة معدنية", "شظية كريستال",
+      "موشور جليدي", "سحابة سديمية", "حلقة مدارية", "شظية نجمية",
+      "فراغ النواة الأولية", "حزام البازلت", "أرخبيل الجرانيت", "مصهر المعادن", "الفضاء الكريستالي",
+      "انجراف السديم الجليدي", "العملاق ذو الحلقات", "الإكليل الشمسي", "الدوامة المجرية", "الامتداد اللانهائي"
+    ],
+    es: [
+      "Esculpido Geométrico Infinito de Mundos", "Elegir Idioma", "Buscar idioma...", "No se encontró ningún idioma", "Comenzar a Esculpir",
+      "Continuar Mundo", "Nuevo Mundo", "Masa", "Fase", "Unidos",
+      "Récord", "Pulso de Atracción", "Sonido Activado", "Silenciado", "Idioma",
+      "Ajustes", "Cerrar", "Joystick en Pantalla", "Auto", "Activado",
+      "Desactivado", "Control de Puntero", "Seguir Cursor", "Mantener para Girar", "Reiniciar Todo el Progreso",
+      "¿Confirmar Reinicio?", "Cancelar", "Mover: Ratón / Táctil / WASD · Pulso: Espacio / Shift", "Fase Cósmica Alcanzada", "Nueva Capa Geométrica Formada",
+      "Nuevo Récord", "Ciclo", "Pausado", "Reanudar",
+      "Roca Basáltica", "Losa de Granito", "Aleación Metálica", "Fragmento de Cristal",
+      "Prisma Criogénico", "Nube Nebulosa", "Anillo Orbital", "Núcleo Estelar",
+      "Vacío Protonuclear", "Cinturón de Basalto", "Archipiélago de Granito", "Forja Metálica", "Expansión Cristalina",
+      "Deriva Crionebulosa", "Leviatán Anillado", "Corona Solar", "Vórtice Galáctico", "Continuo Infinito"
+    ],
+    fr: [
+      "Sculpture Géométrique Infinie de Mondes", "Choisir la Langue", "Rechercher une langue...", "Aucune langue trouvée", "Commencer à Sculpter",
+      "Continuer le Monde", "Nouveau Monde", "Masse", "Étape", "Fusionnés",
+      "Record", "Impulsion d'Attraction", "Son Activé", "Muet", "Langue",
+      "Paramètres", "Fermer", "Joystick à l'Écran", "Auto", "Activé",
+      "Désactivé", "Contrôle du Pointeur", "Suivre le Curseur", "Maintenir pour Diriger", "Réinitialiser la Progression",
+      "Confirmer la Réinitialisation ?", "Annuler", "Déplacer : Souris / Tactile / WASD · Impulsion : Espace / Shift", "Étape Cosmique Atteinte", "Nouvelle Couche Géométrique",
+      "Nouveau Record", "Cycle", "En Pause", "Reprendre",
+      "Roche Basaltique", "Dalle de Granit", "Alliage Métallique", "Éclat de Cristal",
+      "Prisme Cryo-Glacé", "Nuage Nébulaire", "Anneau Orbital", "Cœur Stellaire",
+      "Vide Proto-Noyau", "Ceinture de Basalte", "Archipel de Granit", "Forge Métallique", "Étendue Cristalline",
+      "Dérive Cryo-Nébulaire", "Léviathan à Anneaux", "Couronne Solaire", "Vortex Galactique", "Continuum Infini"
+    ],
+    de: [
+      "Endlose Geometrische Weltenformung", "Sprache Wählen", "Sprache suchen...", "Keine passende Sprache gefunden", "Formen Starten",
+      "Welt Fortsetzen", "Neue Welt", "Masse", "Stufe", "Vereint",
+      "Rekord", "Zugimpuls", "Ton Ein", "Stumm", "Sprache",
+      "Einstellungen", "Schließen", "Bildschirm-Joystick", "Auto", "Ein",
+      "Aus", "Zeiger-Steuerung", "Cursor Folgen", "Halten zum Lenken", "Fortschritt Zurücksetzen",
+      "Zurücksetzen Bestätigen?", "Abbrechen", "Bewegen: Maus / Touch / WASD · Zugimpuls: Leertaste / Shift", "Kosmische Stufe Erreicht", "Neue Geometrische Schicht",
+      "Neuer Rekord", "Zyklus", "Pausiert", "Fortsetzen",
+      "Basaltgestein", "Granitplatte", "Metalllegierung", "Kristallsplitter",
+      "Kryo-Eisprisma", "Nebelwolke", "Orbitalring", "Sternenlichtkern",
+      "Proto-Kern-Leere", "Basaltgürtel", "Granit-Archipel", "Metallschmiede", "Kristallweite",
+      "Kryo-Nebeldrift", "Beringter Leviathan", "Sonnenkorona", "Galaktischer Wirbel", "Unendliches Kontinuum"
+    ],
+    zh: [
+      "无尽几何世界塑形", "选择语言", "搜索语言...", "未找到匹配的语言", "开始塑形",
+      "继续世界", "新世界", "质量", "阶段", "已融合",
+      "最高纪录", "引力脉冲", "音效开启", "已静音", "语言",
+      "设置", "关闭", "屏幕摇杆", "自动", "开启",
+      "关闭", "指针操控", "跟随光标", "按住转向", "重置所有进度",
+      "确认重置？", "取消", "移动：鼠标 / 触控 / WASD · 引力脉冲：空格 / Shift", "达成宇宙阶段", "形成新几何层",
+      "新纪录", "循环", "已暂停", "继续",
+      "玄武岩块", "花岗岩板", "金属合金", "水晶碎片",
+      "极寒冰棱柱", "星云尘埃", "轨道环", "星光核心",
+      "原核虚空", "玄武岩带", "花岗岩群岛", "金属熔炉", "晶莹星域",
+      "极寒星云漂流", "环状巨星", "日冕圣环", "银河漩涡", "无尽连续体"
+    ],
+    "zh-TW": [
+      "無盡幾何世界塑形", "選擇語言", "搜尋語言...", "找不到相符的語言", "開始塑形",
+      "繼續世界", "新世界", "質量", "階段", "已融合",
+      "最高紀錄", "引力脈衝", "音效開啟", "已靜音", "語言",
+      "設定", "關閉", "螢幕搖桿", "自動", "開啟",
+      "關閉", "指標操控", "跟隨游標", "按住轉向", "重置所有進度",
+      "確認重置？", "取消", "移動：滑鼠 / 觸控 / WASD · 引力脈衝：空白鍵 / Shift", "達成宇宙階段", "形成新幾何層",
+      "新紀錄", "循環", "已暫停", "繼續",
+      "玄武岩塊", "花崗岩板", "金屬合金", "水晶碎片",
+      "極寒冰稜柱", "星雲塵埃", "軌道環", "星光核心",
+      "原核虛空", "玄武岩帶", "花崗岩群島", "金屬熔爐", "晶瑩星域",
+      "極寒星雲漂流", "環狀巨星", "日冕聖環", "銀河漩渦", "無盡連續體"
+    ],
+    ja: [
+      "無限幾何学ワールド造形", "言語を選択", "言語を検索...", "一致する言語が見つかりません", "造形を開始",
+      "ワールドを続ける", "新しいワールド", "質量", "ステージ", "統合数",
+      "最高記録", "吸引パルス", "効果音オン", "ミュート", "言語",
+      "設定", "閉じる", "画面ジョイスティック", "自動", "オン",
+      "オフ", "ポインター操作", "カーソル追従", "押しながら操縦", "全進行をリセット",
+      "リセットしますか？", "キャンセル", "移動: マウス / タッチ / WASD · パルス: Space / Shift", "宇宙ステージ到達", "新しい幾何学層が形成",
+      "新記録達成", "サイクル", "一時停止", "再開",
+      "玄武岩", "花崗岩プレート", "金属合金", "クリスタル片",
+      "極低温氷プリズム", "星雲クラウド", "軌道リング", "星光コア",
+      "原始コア空域", "玄武岩ベルト", "花崗岩群島", "金属鍛造域", "結晶星域",
+      "極寒星雲ドリフト", "環状巨星", "太陽コロナ", "銀河渦流", "無限連続体"
+    ],
+    ko: [
+      "무한 기하학 세계 조형", "언어 선택", "언어 검색...", "일치하는 언어가 없습니다", "조형 시작",
+      "세계 이어하기", "새 세계", "질량", "단계", "병합됨",
+      "최고 기록", "인력 펄스", "효과음 켜짐", "음소거", "언어",
+      "설정", "닫기", "화면 조이스틱", "자동", "켜기",
+      "끄기", "포인터 조종", "커서 따라가기", "누르고 조종", "모든 진행 초기화",
+      "초기화하시겠습니까?", "취소", "이동: 마우스 / 터치 / WASD · 펄스: Space / Shift", "우주 단계 도달", "새 기하학 층 형성",
+      "신기록 달성", "사이클", "일시정지", "계속하기",
+      "현무암 암석", "화강암 석판", "금속 합금", "수정 조각",
+      "극저온 얼음 프리즘", "성운 구름", "궤도 고리", "별빛 코어",
+      "원시 코어 공허", "현무암 벨트", "화강암 군도", "금속 용광로", "수정 광야",
+      "극저온 성운 표류", "고리 거대 행성", "태양 코로나", "은하 소용돌이", "무한 연속체"
+    ],
+    ru: [
+      "Бесконечное Геометрическое Созидание Миров", "Выбор Языка", "Поиск языка...", "Язык не найден", "Начать Созидание",
+      "Продолжить Мир", "Новый Мир", "Масса", "Этап", "Слито",
+      "Рекорд", "Импульс Притяжения", "Звук Вкл", "Без Звука", "Язык",
+      "Настройки", "Закрыть", "Экранный Джойстик", "Авто", "Вкл",
+      "Выкл", "Управление Указателем", "За Курсором", "Удерживать", "Сбросить Весь Прогресс",
+      "Подтвердить Сброс?", "Отмена", "Движение: Мышь / Касание / WASD · Импульс: Пробел / Shift", "Космический Этап Достигнут", "Сформирован Новый Слой",
+      "Новый Рекорд", "Цикл", "Пауза", "Продолжить",
+      "Базальтовая Порода", "Гранитная Плита", "Металлический Сплав", "Осколок Кристалла",
+      "Крио-Ледяная Призма", "Туманное Облако", "Орбитальное Кольцо", "Звёздное Ядро",
+      "Пустота Протоядра", "Базальтовый Пояс", "Гранитный Архипелаг", "Металлическая Кузня", "Кристальный Простор",
+      "Дрейф Криотуманности", "Кольцевой Левиафан", "Солнечная Корона", "Галактический Вихрь", "Бесконечный Континуум"
+    ],
+    pt: [
+      "Escultura Geométrica Infinita de Mundos", "Escolher Idioma", "Buscar idioma...", "Nenhum idioma encontrado", "Iniciar Escultura",
+      "Continuar Mundo", "Novo Mundo", "Massa", "Estágio", "Fundidos",
+      "Recorde", "Pulso de Atração", "Som Ligado", "Mudo", "Idioma",
+      "Configurações", "Fechar", "Joystick na Tela", "Auto", "Ligado",
+      "Desligado", "Direção do Ponteiro", "Seguir Cursor", "Segurar para Guiar", "Redefinir Todo o Progresso",
+      "Confirmar Redefinição?", "Cancelar", "Mover: Mouse / Toque / WASD · Pulso: Espaço / Shift", "Estágio Cósmico Alcançado", "Nova Camada Geométrica",
+      "Novo Recorde", "Ciclo", "Pausado", "Retomar",
+      "Rocha Basáltica", "Placa de Granito", "Liga Metálica", "Fragmento de Cristal",
+      "Prisma Criogênico", "Nuvem Nebulosa", "Anel Orbital", "Núcleo Estelar",
+      "Vazio Protonuclear", "Cinturão de Basalto", "Arquipélago de Granito", "Forja Metálica", "Expansão Cristalina",
+      "Deriva Crionebulosa", "Leviatã Anelado", "Coroa Solar", "Vórtice Galáctico", "Contínuo Infinito"
+    ],
+    it: [
+      "Scultura Geometrica Infinita di Mondi", "Scegli Lingua", "Cerca lingua...", "Nessuna lingua trovata", "Inizia a Scolpire",
+      "Continua Mondo", "Nuovo Mondo", "Massa", "Fase", "Uniti",
+      "Record", "Impulso di Attrazione", "Audio Attivo", "Muto", "Lingua",
+      "Impostazioni", "Chiudi", "Joystick su Schermo", "Auto", "Attivo",
+      "Disattivo", "Guida Puntatore", "Segui Cursore", "Tieni Premuto", "Azzera Tutti i Progressi",
+      "Confermare Azzeramento?", "Annulla", "Muovi: Mouse / Touch / WASD · Impulso: Spazio / Shift", "Fase Cosmica Raggiunta", "Nuovo Strato Geometrico",
+      "Nuovo Record", "Ciclo", "In Pausa", "Riprendi",
+      "Roccia Basaltica", "Lastra di Granito", "Lega Metallica", "Frammento di Cristallo",
+      "Prisma Crio-Ghiaccio", "Nube Nebulare", "Anello Orbitale", "Nucleo Stellare",
+      "Vuoto Protonucleare", "Cintura di Basalto", "Arcipelago di Granito", "Fucina Metallica", "Distesa Cristallina",
+      "Deriva Crionebulare", "Leviatano Anellato", "Corona Solare", "Vortice Galattico", "Continuum Infinito"
+    ],
+    tr: [
+      "Sonsuz Geometrik Dünya Şekillendirme", "Dil Seçin", "Dil ara...", "Eşleşen dil bulunamadı", "Şekillendirmeye Başla",
+      "Dünyaya Devam Et", "Yeni Dünya", "Kütle", "Aşama", "Birleştirilen",
+      "Rekor", "Çekim Darbesi", "Ses Açık", "Sessiz", "Dil",
+      "Ayarlar", "Kapat", "Ekran Çubuğu", "Otomatik", "Açık",
+      "Kapalı", "İmleç Yönlendirmesi", "İmleci İzle", "Basılı Tutarak Yönlendir", "Tüm İlerlemeyi Sıfırla",
+      "Sıfırlamayı Onayla?", "İptal", "Hareket: Fare / Dokunmatik / WASD · Darbe: Boşluk / Shift", "Kozmik Aşamaya Ulaşıldı", "Yeni Geometrik Katman Oluştu",
+      "Yeni Rekor", "Döngü", "Duraklatıldı", "Devam Et",
+      "Bazalt Kayası", "Granit Plaka", "Metal Alaşım", "Kristal Parçası",
+      "Kriyo-Buz Prizması", "Bulutsu Bulutu", "Yörünge Halkası", "Yıldız Işığı Çekirdeği",
+      "İlkel Çekirdek Boşluğu", "Bazalt Kuşağı", "Granit Takımadası", "Metal Ocağı", "Kristal Enginlik",
+      "Kriyo-Bulutsu Akıntısı", "Halkalı Dev", "Güneş Tacı", "Galaktik Girdap", "Sonsuz Süreklilik"
+    ],
+    hi: [
+      "अनंत ज्यामितीय विश्व निर्माण", "भाषा चुनें", "भाषा खोजें...", "कोई मेल खाने वाली भाषा नहीं मिली", "निर्माण शुरू करें",
+      "विश्व जारी रखें", "नया विश्व", "द्रव्यमान", "चरण", "विलय",
+      "सर्वश्रेष्ठ", "आकर्षण स्पंद", "ध्वनि चालू", "मूक", "भाषा",
+      "सेटिंग्स", "बंद करें", "स्क्रीन जॉयस्टिक", "स्वतः", "चालू",
+      "बंद", "पॉइंटर नियंत्रण", "कर्सर का अनुसरण", "दबाकर चलाएँ", "सभी प्रगति रीसेट करें",
+      "रीसेट की पुष्टि करें?", "रद्द करें", "गति: माउस / स्पर्श / WASD · स्पंद: Space / Shift", "ब्रह्मांडीय चरण प्राप्त", "नई ज्यामितीय परत बनी",
+      "नया कीर्तिमान", "चक्र", "रुका हुआ", "जारी रखें",
+      "बेसाल्ट चट्टान", "ग्रेनाइट शिला", "धातु मिश्रण", "क्रिस्टल खंड",
+      "हिम प्रिज्म", "निहारिका मेघ", "कक्षीय वलय", "तारा प्रकाश कोर",
+      "आदि-कोर शून्य", "बेसाल्ट पट्टी", "ग्रेनाइट द्वीपसमूह", "धातु भट्टी", "क्रिस्टलीय विस्तार",
+      "हिम-निहारिका प्रवाह", "वलयित महाग्रह", "सौर किरीट", "आकाशगंगा भंवर", "अनंत सातत्य"
+    ],
+    bn: [
+      "অসীম জ্যামিতিক বিশ্ব গঠন", "ভাষা নির্বাচন করুন", "ভাষা খুঁজুন...", "কোনো ভাষা পাওয়া যায়নি", "গঠন শুরু করুন",
+      "বিশ্ব চালিয়ে যান", "নতুন বিশ্ব", "ভর", "স্তর", "যুক্ত",
+      "সর্বোচ্চ", "আকর্ষণ স্পন্দন", "শব্দ চালু", "নিঃশব্দ", "ভাষা",
+      "সেটিংস", "বন্ধ করুন", "পর্দার জয়স্টিক", "স্বয়ংক্রিয়", "চালু",
+      "বন্ধ", "পয়েন্টার নিয়ন্ত্রণ", "কার্সার অনুসরণ", "ধরে রেখে চালনা", "সব অগ্রগতি রিসেট",
+      "রিসেট নিশ্চিত?", "বাতিল", "চলন: মাউস / স্পর্শ / WASD · স্পন্দন: Space / Shift", "মহাজাগতিক স্তর অর্জিত", "নতুন জ্যামিতিক স্তর গঠিত",
+      "নতুন রেকর্ড", "চক্র", "বিরতি", "চালিয়ে যান",
+      "ব্যাসল্ট শিলা", "গ্রানাইট ফলক", "ধাতব সংকর", "স্ফটিক খণ্ড",
+      "হিম প্রিজম", "নীহারিকা মেঘ", "কক্ষীয় বলয়", "নক্ষত্র-আলো কোর",
+      "আদি-কোর শূন্যতা", "ব্যাসল্ট বলয়", "গ্রানাইট দ্বীপপুঞ্জ", "ধাতব চুল্লি", "স্ফটিক বিস্তৃতি",
+      "হিম-নীহারিকা প্রবাহ", "বলয়যুক্ত মহাগ্রহ", "সৌর মুকুট", "ছায়াপথ ঘূর্ণি", "অসীম ধারা"
+    ],
+    ur: [
+      "لامحدود ہندسی کائنات کی تراش خراش", "زبان منتخب کریں", "زبان تلاش کریں...", "کوئی مماثل زبان نہیں ملی", "تراش شروع کریں",
+      "دنیا جاری رکھیں", "نئی دنیا", "کمیت", "مرحلہ", "ضم شدہ",
+      "بہترین", "کشش کی لہر", "آواز آن", "خاموش", "زبان",
+      "ترتیبات", "بند کریں", "اسکرین جوائے اسٹک", "خودکار", "آن",
+      "آف", "پوائنٹر کنٹرول", "کر سر کی پیروی", "دبا کر موڑیں", "تمام پیش رفت ری سیٹ کریں",
+      "ری سیٹ کی تصدیق؟", "منسوخ", "حرکت: ماؤس / ٹچ / WASD · کشش: Space / Shift", "نیا کائناتی مرحلہ", "نئی ہندسی تہہ بن گئی",
+      "نیا ریکارڈ", "دور", "رکا ہوا", "جاری رکھیں",
+      "بیسالٹ چٹان", "گرینائٹ تختی", "دھاتی بھرت", "کرسٹل کرچی",
+      "یخ بستہ منشور", "سحابی بادل", "مداری حلقہ", "ستارہ نور قلب",
+      "ابتدائی خلا", "بیسالٹ پٹی", "گرینائٹ جزائر", "دھاتی بھٹی", "بلوری وسعت",
+      "برفانی سحابی بہاؤ", "حلقہ دار سیارہ", "شمسی ہالہ", "کہکشانی بھنور", "لامتناہی تسلسل"
+    ],
+    fa: [
+      "تندیس‌گری هندسی بی‌پایان جهان‌ها", "انتخاب زبان", "جستجوی زبان...", "زبان همسانی یافت نشد", "آغاز تندیس‌گری",
+      "ادامه جهان", "جهان جدید", "جرم", "مرحله", "ادغام‌شده",
+      "رکورد", "پالس کشش", "صدا روشن", "بی‌صدا", "زبان",
+      "تنظیمات", "بستن", "اهرم روی صفحه", "خودکار", "روشن",
+      "خاموش", "هدایت نشانگر", "دنبال‌کردن نشانگر", "نگه‌داشتن برای هدایت", "بازنشانی کامل پیشرفت",
+      "تأیید بازنشانی؟", "لغو", "حرکت: ماوس / لمس / WASD · پالس: Space / Shift", "رسیدن به مرحله کیهانی", "لایه هندسی جدید شکل گرفت",
+      "رکورد جدید", "چرخه", "متوقف", "ادامه",
+      "سنگ بازالت", "تخته گرانیت", "آلیاژ فلزی", "تکه کریستال",
+      "منشور یخی", "ابر سحابی", "حلقه مداری", "هسته ستاره‌ای",
+      "خلأ هسته نخستین", "کمربند بازالت", "مجمع‌الجزایر گرانیت", "کوره فلزی", "پهنه کریستالی",
+      "جریان سحابی یخی", "غول حلقه‌دار", "تاج خورشیدی", "گرداب کهکشانی", "پیوستار بی‌پایان"
+    ],
+    he: [
+      "פיסול גאומטרי אינסופי של עולמות", "בחר שפה", "חפש שפה...", "לא נמצאה שפה מתאימה", "התחל לפסל",
+      "המשך עולם", "עולם חדש", "מסה", "שלב", "מוזגו",
+      "שיא", "פולס משיכה", "צליל פועל", "מושתק", "שפה",
+      "הגדרות", "סגור", "ג'ויסטיק על המסך", "אוטומטי", "פועל",
+      "כבוי", "ניהוג מצביע", "עקוב אחר הסמן", "החזק לניהוג", "אפס את כל ההתקדמות",
+      "לאשר איפוס?", "ביטול", "תנועה: עכבר / מגע / WASD · פולס: רווח / Shift", "הגעת לשלב קוסמי", "נוצרה שכבה גאומטרית חדשה",
+      "שיא חדש", "מחזור", "מושהה", "המשך",
+      "סלע בזלת", "לוח גרניט", "סגסוגת מתכת", "רסיס בדולח",
+      "מנסרת קרח", "ענן ערפילית", "טבעת מסלול", "ליבת אור כוכבים",
+      "ריק פרוטו-ליבה", "חגורת בזלת", "ארכיפלג גרניט", "כור מתכת", "מרחב גבישי",
+      "סחף ערפילית קרח", "ענק טבעות", "עטרת שמש", "מערבולת גלקטית", "רצף אינסופי"
+    ],
+    id: [
+      "Pematungan Dunia Geometris Tanpa Batas", "Pilih Bahasa", "Cari bahasa...", "Bahasa tidak ditemukan", "Mulai Memahat",
+      "Lanjutkan Dunia", "Dunia Baru", "Massa", "Tahap", "Tergabung",
+      "Terbaik", "Pulsa Tarik", "Suara Aktif", "Bisu", "Bahasa",
+      "Pengaturan", "Tutup", "Joystick Layar", "Otomatis", "Aktif",
+      "Nonaktif", "Kemudi Kursor", "Ikuti Kursor", "Tahan untuk Kemudi", "Atur Ulang Semua Kemajuan",
+      "Konfirmasi Atur Ulang?", "Batal", "Gerak: Mouse / Sentuh / WASD · Pulsa: Spasi / Shift", "Tahap Kosmik Tercapai", "Lapisan Geometris Baru Terbentuk",
+      "Rekor Baru", "Siklus", "Dijeda", "Lanjutkan",
+      "Batu Basal", "Lempeng Granit", "Paduan Logam", "Pecahan Kristal",
+      "Prisma Es Krio", "Awan Nebula", "Cincin Orbit", "Inti Cahaya Bintang",
+      "Kehampaan Proto-Inti", "Sabuk Basal", "Kepulauan Granit", "Tempa Logam", "Hamparan Kristal",
+      "Arus Krio-Nebula", "Leviathan Bercincin", "Korona Surya", "Pusaran Galaksi", "Kontinum Tak Terbatas"
+    ],
+    ms: [
+      "Arcaan Dunia Geometri Tanpa Had", "Pilih Bahasa", "Cari bahasa...", "Tiada bahasa sepadan ditemui", "Mula Mengarca",
+      "Teruskan Dunia", "Dunia Baharu", "Jisim", "Tahap", "Digabung",
+      "Terbaik", "Denyut Tarikan", "Bunyi Hidup", "Senyap", "Bahasa",
+      "Tetapan", "Tutup", "Kayu Ria Skrin", "Auto", "Hidup",
+      "Mati", "Kawalan Penuding", "Ikut Kursor", "Tahan untuk Kawal", "Set Semula Semua Kemajuan",
+      "Sahkan Set Semula?", "Batal", "Gerak: Tetikus / Sentuh / WASD · Denyut: Space / Shift", "Tahap Kosmik Dicapai", "Lapisan Geometri Baharu Terbentuk",
+      "Rekod Baharu", "Kitaran", "Dijeda", "Sambung",
+      "Batu Basalt", "Papak Granit", "Aloi Logam", "Serpihan Kristal",
+      "Prisma Ais Krio", "Awan Nebula", "Gelang Orbit", "Teras Cahaya Bintang",
+      "Kekosongan Proto-Teras", "Jalur Basalt", "Kepulauan Granit", "Tempaan Logam", "Hamparan Kristal",
+      "Hanyutan Krio-Nebula", "Leviatan Bergelang", "Korona Suria", "Pusaran Galaksi", "Kesinambungan Tanpa Had"
+    ],
+    vi: [
+      "Điêu Khắc Thế Giới Hình Học Vô Tận", "Chọn Ngôn Ngữ", "Tìm ngôn ngữ...", "Không tìm thấy ngôn ngữ", "Bắt Đầu Điêu Khắc",
+      "Tiếp Tục Thế Giới", "Thế Giới Mới", "Khối Lượng", "Giai Đoạn", "Đã Hợp Nhất",
+      "Kỷ Lục", "Xung Hút", "Bật Âm Thanh", "Tắt Tiếng", "Ngôn Ngữ",
+      "Cài Đặt", "Đóng", "Cần Điều Khiển Ảo", "Tự Động", "Bật",
+      "Tắt", "Điều Khiển Con Trỏ", "Theo Con Trỏ", "Giữ Để Lái", "Đặt Lại Toàn Bộ Tiến Trình",
+      "Xác Nhận Đặt Lại?", "Hủy", "Di chuyển: Chuột / Chạm / WASD · Xung Hút: Space / Shift", "Đạt Giai Đoạn Vũ Trụ", "Hình Thành Lớp Hình Học Mới",
+      "Kỷ Lục Mới", "Chu Kỳ", "Tạm Dừng", "Tiếp Tục",
+      "Đá Bazan", "Phiến Đá Hoa Cương", "Hợp Kim Kim Loại", "Mảnh Pha Lê",
+      "Lăng Kính Băng Lạnh", "Đám Mây Tinh Vân", "Vành Đai Quỹ Đạo", "Lõi Ánh Sao",
+      "Hư Không Tiền Lõi", "Vành Đai Bazan", "Quần Đảo Hoa Cương", "Lò Rèn Kim Loại", "Không Gian Pha Lê",
+      "Dòng Tinh Vân Băng", "Thủy Quái Vành Đai", "Vành Nhật Hoa", "Xoáy Ngân Hà", "Liên Tục Vô Hạn"
+    ],
+    th: [
+      "การปั้นโลกเรขาคณิตไร้ขีดจำกัด", "เลือกภาษา", "ค้นหาภาษา...", "ไม่พบภาษาที่ตรงกัน", "เริ่มปั้นโลก",
+      "เล่นโลกเดิมต่อ", "โลกใหม่", "มวล", "ระดับ", "หลอมรวม",
+      "สถิติสูงสุด", "คลื่นแรงดึง", "เปิดเสียง", "ปิดเสียง", "ภาษา",
+      "ตั้งค่า", "ปิด", "จอยสติ๊กบนหน้าจอ", "อัตโนมัติ", "เปิด",
+      "ปิด", "การบังคับด้วยตัวชี้", "ตามเคอร์เซอร์", "กดค้างเพื่อบังคับ", "รีเซ็ตความคืบหน้าทั้งหมด",
+      "ยืนยันการรีเซ็ต?", "ยกเลิก", "เคลื่อนที่: เมาส์ / แตะ / WASD · คลื่นแรงดึง: Space / Shift", "เข้าสู่ห้วงอวกาศใหม่", "สร้างชั้นเรขาคณิตใหม่แล้ว",
+      "สถิติใหม่", "รอบ", "หยุดชั่วคราว", "เล่นต่อ",
+      "หินบะซอลต์", "แผ่นหินแกรนิต", "โลหะผสม", "เศษผลึกคริสตัล",
+      "ปริซึมน้ำแข็ง", "เมฆเนบิวลา", "วงแหวนวงโคจร", "แกนแสงดาว",
+      "สุญญากาศแกนเริ่มต้น", "แถบหินบะซอลต์", "หมู่เกาะแกรนิต", "เตาหลอมโลหะ", "ห้วงผลึกคริสตัล",
+      "กระแสเนบิวลาเยือกแข็ง", "ยักษ์วงแหวน", "โคโรนาสุริยะ", "วังวนดาราจักร", "อนันตภาวะ"
+    ],
+    nl: [
+      "Eindeloos Geometrisch Wereldbeeldhouwen", "Kies Taal", "Zoek taal...", "Geen overeenkomende taal gevonden", "Start Vormgeven",
+      "Wereld Hervatten", "Nieuwe Wereld", "Massa", "Fase", "Samengevoegd",
+      "Record", "Trek-Impuls", "Geluid Aan", "Gedempt", "Taal",
+      "Instellingen", "Sluiten", "Scherm-Joystick", "Auto", "Aan",
+      "Uit", "Aanwijzerbesturing", "Volg Cursor", "Houd Vast om te Sturen", "Alle Voortgang Wissen",
+      "Wissen Bevestigen?", "Annuleren", "Bewegen: Muis / Touch / WASD · Impuls: Spatie / Shift", "Kosmische Fase Bereikt", "Nieuwe Geometrische Laag",
+      "Nieuw Record", "Cyclus", "Gepauzeerd", "Hervatten",
+      "Basaltsteen", "Granietplaat", "Metaallegering", "Kristalscherf",
+      "Cryo-IJsprisma", "Nevelwolk", "Baankring", "Sterrenlichtkern",
+      "Proto-Kern Leegte", "Basaltgordel", "Granietarchipel", "Metaalsmederij", "Kristalvlakte",
+      "Cryo-Neveldrift", "Geringde Leviathan", "Zonnecorona", "Galactische Draaikolk", "Oneindig Continuüm"
+    ],
+    pl: [
+      "Nieskończone Geometryczne Rzeźbienie Światów", "Wybierz Język", "Szukaj języka...", "Nie znaleziono języka", "Rozpocznij Rzeźbienie",
+      "Kontynuuj Świat", "Nowy Świat", "Masa", "Etap", "Połączono",
+      "Rekord", "Impuls Przyciągania", "Dźwięk Wł.", "Wyciszony", "Język",
+      "Ustawienia", "Zamknij", "Joystick Ekranowy", "Auto", "Wł.",
+      "Wył.", "Sterowanie Kursorem", "Śledź Kursor", "Przytrzymaj", "Zresetuj Cały Postęp",
+      "Potwierdzić Reset?", "Anuluj", "Ruch: Mysz / Dotyk / WASD · Impuls: Spacja / Shift", "Osiągnięto Etap Kosmiczny", "Nowa Warstwa Geometryczna",
+      "Nowy Rekord", "Cykl", "Wstrzymano", "Wznów",
+      "Skała Bazaltowa", "Płyta Granitowa", "Stop Metali", "Odłamek Kryształu",
+      "Pryzmat Kriogeniczny", "Obłok Mgławicy", "Pierścień Orbitalny", "Gwiezdne Jądro",
+      "Próżnia Protojądra", "Pas Bazaltowy", "Archipelag Granitowy", "Kuźnia Metali", "Przestrzeń Kryształów",
+      "Dryf Kriomgławicy", "Pierścieniowy Lewiatan", "Korona Słoneczna", "Wir Galaktyczny", "Nieskończone Kontinuum"
+    ],
+    uk: [
+      "Нескінченне Геометричне Творення Світів", "Виберіть Мову", "Пошук мови...", "Мову не знайдено", "Почати Творення",
+      "Продовжити Світ", "Новий Світ", "Маса", "Етап", "Злито",
+      "Рекорд", "Імпульс Тяжіння", "Звук Увімк.", "Без Звуку", "Мова",
+      "Налаштування", "Закрити", "Екранний Джойстик", "Авто", "Увімк.",
+      "Вимк.", "Керування Вказівником", "За Курсором", "Утримувати", "Скинути Весь Прогрес",
+      "Підтвердити Скидання?", "Скасувати", "Рух: Миша / Дотик / WASD · Імпульс: Пробіл / Shift", "Досягнуто Космічного Етапу", "Сформовано Новий Шар",
+      "Новий Рекорд", "Цикл", "Пауза", "Продовжити",
+      "Базальтова Порода", "Гранітна Плита", "Металевий Сплав", "Уламок Кристалу",
+      "Кріо-Крижана Призма", "Хмара Туманності", "Орбітальне Кільце", "Зоряне Ядро",
+      "Порожнеча Протоядра", "Базальтовий Пояс", "Гранітний Архіпелаг", "Металева Кузня", "Кришталевий Простір",
+      "Дрейф Кріотуманності", "Кільцевий Левіафан", "Сонячна Корона", "Галактичний Вихор", "Нескінченний Континуум"
+    ],
+    ro: [
+      "Sculptură Geometrică Infinită a Lumilor", "Alege Limba", "Caută limba...", "Nicio limbă găsită", "Începe Sculptarea",
+      "Continuă Lumea", "Lume Nouă", "Masă", "Etapă", "Unite",
+      "Record", "Impuls de Atracție", "Sunet Pornit", "Mut", "Limbă",
+      "Setări", "Închide", "Joystick pe Ecran", "Auto", "Pornit",
+      "Oprit", "Control Cursor", "Urmărește Cursorul", "Ține Apăsat", "Resetează Tot Progresul",
+      "Confirmi Resetarea?", "Anulează", "Mișcare: Mouse / Atingere / WASD · Impuls: Spațiu / Shift", "Etapă Cosmică Atinsă", "Strat Geometric Nou Format",
+      "Record Nou", "Ciclu", "Pauză", "Reia",
+      "Rocă Bazaltică", "Placă de Granit", "Aliaj Metalic", "Ciob de Cristal",
+      "Prismă Crio-Gheață", "Nor de Nebuloasă", "Inel Orbital", "Nucleu Stelar",
+      "Vid Proto-Nucleu", "Centură de Bazalt", "Arhipelag de Granit", "Forjă Metalică", "Întindere Cristalină",
+      "Derivare Crio-Nebuloasă", "Leviatan cu Inele", "Coroană Solară", "Vârtej Galactic", "Continuum Infinit"
+    ],
+    el: [
+      "Ατέρμονη Γεωμετρική Γλυπτική Κόσμων", "Επιλογή Γλώσσας", "Αναζήτηση γλώσσας...", "Δεν βρέθηκε γλώσσα", "Έναρξη Γλυπτικής",
+      "Συνέχιση Κόσμου", "Νέος Κόσμος", "Μάζα", "Στάδιο", "Συγχωνεύσεις",
+      "Ρεκόρ", "Παλμός Έλξης", "Ήχος Ενεργός", "Σίγαση", "Γλώσσα",
+      "Ρυθμίσεις", "Κλείσιμο", "Χειριστήριο Οθόνης", "Αυτόματο", "Ενεργό",
+      "Ανενεργό", "Έλεγχος Δείκτη", "Ακολούθηση Δείκτη", "Κράτημα για Πλοήγηση", "Επαναφορά Όλης της Προόδου",
+      "Επιβεβαίωση Επαναφοράς;", "Ακύρωση", "Κίνηση: Ποντίκι / Αφή / WASD · Παλμός: Space / Shift", "Κοσμικό Στάδιο Επετεύχθη", "Νέο Γεωμετρικό Στρώμα",
+      "Νέο Ρεκόρ", "Κύκλος", "Παύση", "Συνέχιση",
+      "Βασάλτης", "Πλάκα Γρανίτη", "Μεταλλικό Κράμα", "Θραύσμα Κρυστάλλου",
+      "Κρυο-Παγωμένο Πρίσμα", "Νέφος Νεφελώματος", "Τροχιακός Δακτύλιος", "Αστρικός Πυρήνας",
+      "Κενό Πρωτοπυρήνα", "Ζώνη Βασάλτη", "Αρχιπέλαγος Γρανίτη", "Μεταλλικό Χυτήριο", "Κρυστάλλινη Έκταση",
+      "Κρυο-Νεφελωματική Ροή", "Δακτυλιοειδής Λεβιάθαν", "Ηλιακό Στέμμα", "Γαλαξιακή Δίνη", "Άπειρο Συνεχές"
+    ],
+    cs: [
+      "Nekonečné Geometrické Tvarování Světů", "Vyberte Jazyk", "Hledat jazyk...", "Žádný jazyk nenalezen", "Začít Tvarovat",
+      "Pokračovat ve Světě", "Nový Svět", "Hmota", "Fáze", "Sloučeno",
+      "Rekord", "Tažný Pulz", "Zvuk Zapnut", "Ztlumeno", "Jazyk",
+      "Nastavení", "Zavřít", "Joystick na Obrazovce", "Auto", "Zapnuto",
+      "Vypnuto", "Ovládání Ukazatelem", "Sledovat Kurzor", "Podržet", "Resetovat Veškerý Postup",
+      "Potvrdit Reset?", "Zrušit", "Pohyb: Myš / Dotyk / WASD · Pulz: Mezerník / Shift", "Dosažena Kosmická Fáze", "Nová Geometrická Vrstva",
+      "Nový Rekord", "Cyklus", "Pozastaveno", "Pokračovat",
+      "Čedičová Hornina", "Žulová Deska", "Kovová Slitina", "Úlomek Krystalu",
+      "Kryo-Ledový Hranol", "Mlhovinový Oblak", "Orbitální Prstenec", "Hvězdné Jádro",
+      "Prázdnota Protojádra", "Čedičový Pás", "Žulové Souostroví", "Kovová Výheň", "Krystalická Rozlehlost",
+      "Kryo-Mlhovinový Proud", "Prstencový Leviatan", "Sluneční Koróna", "Galaktický Vír", "Nekonečné Kontinuum"
+    ],
+    sv: [
+      "Oändlig Geometrisk Världsskulptering", "Välj Språk", "Sök språk...", "Inget matchande språk hittades", "Börja Skulptera",
+      "Fortsätt Värld", "Ny Värld", "Massa", "Steg", "Sammanslagna",
+      "Rekord", "Dragningspuls", "Ljud På", "Tystad", "Språk",
+      "Inställningar", "Stäng", "Skärmjoystick", "Auto", "På",
+      "Av", "Pekarstyrning", "Följ Markör", "Håll för att Styra", "Återställ Allt Framsteg",
+      "Bekräfta Återställning?", "Avbryt", "Rörelse: Mus / Touch / WASD · Puls: Mellanslag / Shift", "Kosmiskt Steg Nådd", "Nytt Geometriskt Lager",
+      "Nytt Rekord", "Cykel", "Pausad", "Återuppta",
+      "Basaltsten", "Granitplatta", "Metalllegering", "Kristallskärva",
+      "Kryo-Isprisma", "Nebulosamoln", "Omloppsring", "Stjärnljuskärna",
+      "Protokärnans Tomrum", "Basaltbältet", "Granitarkipelagen", "Metallsmedjan", "Kristallvidden",
+      "Kryo-Nebulosadrift", "Ringad Leviathan", "Solkorona", "Galaktisk Virvel", "Oändligt Kontinuum"
+    ],
+    da: [
+      "Uendelig Geometrisk Verdensskulptur", "Vælg Sprog", "Søg sprog...", "Intet matchende sprog fundet", "Start Skulptur",
+      "Fortsæt Verden", "Ny Verden", "Masse", "Trin", "Samlet",
+      "Rekord", "Trækpuls", "Lyd Til", "Lydløs", "Sprog",
+      "Indstillinger", "Luk", "Skærmjoystick", "Auto", "Til",
+      "Fra", "Markørstyring", "Følg Markør", "Hold for at Styre", "Nulstil Al Fremgang",
+      "Bekræft Nulstilling?", "Annuller", "Bevæg: Mus / Touch / WASD · Puls: Mellemrum / Shift", "Kosmisk Trin Nået", "Nyt Geometrisk Lag",
+      "Ny Rekord", "Cyklus", "Sat på Pause", "Genoptag",
+      "Basaltsten", "Granitplade", "Metallegering", "Krystalskår",
+      "Kryo-Isprisme", "Stjernetågesky", "Kredsløbsring", "Stjernelyskerne",
+      "Protokernens Tomrum", "Basaltbæltet", "Granitøhavet", "Metalsmedjen", "Krystalvidderne",
+      "Kryo-Tågedrift", "Ringet Leviathan", "Solkorona", "Galaktisk Hvirvel", "Uendeligt Kontinuum"
+    ],
+    no: [
+      "Uendelig Geometrisk Verdensskulptering", "Velg Språk", "Søk språk...", "Ingen matchende språk funnet", "Start Skulptering",
+      "Fortsett Verden", "Ny Verden", "Masse", "Stadie", "Sammenslått",
+      "Rekord", "Trekkpuls", "Lyd På", "Dempet", "Språk",
+      "Innstillinger", "Lukk", "Skjermjoystick", "Auto", "På",
+      "Av", "Pekestyring", "Følg Markør", "Hold for å Styre", "Tilbakestill All Fremgang",
+      "Bekreft Tilbakestilling?", "Avbryt", "Flytt: Mus / Touch / WASD · Puls: Mellomrom / Shift", "Kosmisk Stadie Nådd", "Nytt Geometrisk Lag",
+      "Ny Rekord", "Syklus", "Pauset", "Fortsett",
+      "Basaltstein", "Granittplate", "Metalllegering", "Krystallsplint",
+      "Kryo-Isprisme", "Tåkesky", "Banering", "Stjernelyskjerne",
+      "Protokjernens Tomrom", "Basaltbeltet", "Granittarkipelet", "Metallsmia", "Krystallvidden",
+      "Kryo-Tåkedrift", "Ringet Leviathan", "Solkorona", "Galaktisk Virvel", "Uendelig Kontinuum"
+    ],
+    fi: [
+      "Loputon Geometrinen Maailmanveisto", "Valitse Kieli", "Etsi kieltä...", "Kieltä ei löytynyt", "Aloita Veisto",
+      "Jatka Maailmaa", "Uusi Maailma", "Massa", "Vaihe", "Yhdistetty",
+      "Ennätys", "Vetopulssi", "Ääni Päällä", "Mykistetty", "Kieli",
+      "Asetukset", "Sulje", "Näytön Ohjain", "Auto", "Päällä",
+      "Pois", "Osoitinohjaus", "Seuraa Osoitinta", "Pidä Pohjassa", "Nollaa Kaikki Edistyminen",
+      "Vahvista Nollaus?", "Peruuta", "Liiku: Hiiri / Kosketus / WASD · Pulssi: Väli / Shift", "Kosminen Vaihe Saavutettu", "Uusi Geometrinen Kerros",
+      "Uusi Ennätys", "Kierto", "Tauolla", "Jatka",
+      "Basalttikivi", "Graniittilaatta", "Metalliseos", "Kristallisiru",
+      "Kryo-Jääprisma", "Sumupilvi", "Kiertoratasormus", "Tähtivaloydin",
+      "Protoytimen Tyhjiö", "Basalttivyöhyke", "Graniittisaaristo", "Metalliahjo", "Kristalliavaruus",
+      "Kryo-Sumuvirta", "Renkaallinen Jättiläinen", "Auringon Korona", "Galaktinen Pyörre", "Loputon Jatkumo"
+    ],
+    hu: [
+      "Végtelen Geometrikus Világformálás", "Nyelv Választása", "Nyelv keresése...", "Nem található nyelv", "Formálás Indítása",
+      "Világ Folytatása", "Új Világ", "Tömeg", "Szakasz", "Egyesítve",
+      "Rekord", "Vonzási Impulzus", "Hang Be", "Némítva", "Nyelv",
+      "Beállítások", "Bezárás", "Képernyő Botkormány", "Auto", "Be",
+      "Ki", "Mutatóvezérlés", "Kurzor Követése", "Tartsd Nyomva", "Összes Haladás Törlése",
+      "Törlés Megerősítése?", "Mégse", "Mozgás: Egér / Érintés / WASD · Impulzus: Szóköz / Shift", "Kozmikus Szakasz Elérve", "Új Geometrikus Réteg",
+      "Új Rekord", "Ciklus", "Szünet", "Folytatás",
+      "Bazaltkőzet", "Gránitlap", "Fémötvözet", "Kristályszilánk",
+      "Krio-Jégprizma", "Ködös Felhő", "Pályagyűrű", "Csillagfénymag",
+      "Protomag Üresség", "Bazaltöv", "Gránit-Szigetvilág", "Fémkohó", "Kristálytérség",
+      "Krio-Köd Sodródás", "Gyűrűs Leviatán", "Napkorona", "Galaktikus Örvény", "Végtelen Kontinuum"
+    ],
+    sk: [
+      "Nekonečné Geometrické Tvarovanie Svetov", "Vyberte Jazyk", "Hľadať jazyk...", "Žiadny jazyk sa nenašiel", "Začať Tvarovať",
+      "Pokračovať vo Svete", "Nový Svet", "Hmotnosť", "Fáza", "Zlúčené",
+      "Rekord", "Ťažný Pulz", "Zvuk Zapnutý", "Stlmené", "Jazyk",
+      "Nastavenia", "Zavrieť", "Joystick na Obrazovke", "Auto", "Zapnuté",
+      "Vypnuté", "Ovládanie Ukazovateľom", "Sledovať Kurzor", "Podržať", "Resetovať Všetok Postup",
+      "Potvrdiť Reset?", "Zrušiť", "Pohyb: Myš / Dotyk / WASD · Pulz: Medzerník / Shift", "Dosiahnutá Kozmická Fáza", "Nová Geometrická Vrstva",
+      "Nový Rekord", "Cyklus", "Pozastavené", "Pokračovať",
+      "Čadičová Hornina", "Žulová Doska", "Kovová Zliatina", "Úlomok Kryštálu",
+      "Kryo-Ľadový Hranol", "Hmlovinový Oblak", "Orbitálny Prstenec", "Hviezdne Jadro",
+      "Prázdnota Protojadra", "Čadičový Pás", "Žulové Súostrovie", "Kovová Vyhňa", "Kryštálová Rozľahlosť",
+      "Kryo-Hmlovinový Prúd", "Prstencový Leviatan", "Slnečná Koróna", "Galaktický Vír", "Nekonečné Kontinuum"
+    ],
+    bg: [
+      "Безкрайно Геометрично Ваяне на Светове", "Избор на Език", "Търсене на език...", "Не е намерен език", "Започни Ваяне",
+      "Продължи Света", "Нов Свят", "Маса", "Етап", "Сляти",
+      "Рекорд", "Импулс на Привличане", "Звук Вкл.", "Заглушен", "Език",
+      "Настройки", "Затвори", "Екранен Джойстик", "Авто", "Вкл.",
+      "Изкл.", "Управление с Показалец", "Следвай Курсора", "Задръж за Посока", "Нулирай Целия Прогрес",
+      "Потвърди Нулиране?", "Отказ", "Движение: Мишка / Докосване / WASD · Импулс: Интервал / Shift", "Достигнат Космически Етап", "Образуван Нов Слой",
+      "Нов Рекорд", "Цикъл", "Пауза", "Продължи",
+      "Базалтова Скала", "Гранитна Плоча", "Метална Сплав", "Кристален Къс",
+      "Крио-Ледена Призма", "Мъглявинен Облак", "Орбитален Пръстен", "Звездно Ядро",
+      "Протоядрена Пустота", "Базалтов Пояс", "Гранитов Архипелаг", "Метална Ковачница", "Кристален Простор",
+      "Крио-Мъглявинен Дрейф", "Пръстеновиден Левиатан", "Слънчева Корона", "Галактичен Вихър", "Безкраен Континуум"
+    ],
+    hr: [
+      "Beskrajno Geometrijsko Oblikovanje Svjetova", "Odaberite Jezik", "Pretraži jezik...", "Nije pronađen jezik", "Započni Oblikovanje",
+      "Nastavi Svijet", "Novi Svijet", "Masa", "Faza", "Spojeno",
+      "Rekord", "Puls Privlačenja", "Zvuk Uključen", "Utišano", "Jezik",
+      "Postavke", "Zatvori", "Zaslonska Palica", "Auto", "Uključeno",
+      "Isključeno", "Upravljanje Pokazivačem", "Prati Pokazivač", "Drži za Smjer", "Resetiraj Sav Napredak",
+      "Potvrditi Reset?", "Odustani", "Kretanje: Miš / Dodir / WASD · Puls: Razmak / Shift", "Dosegnuta Kozmička Faza", "Novi Geometrijski Sloj",
+      "Novi Rekord", "Ciklus", "Pauzirano", "Nastavi",
+      "Bazaltna Stijena", "Granitna Ploča", "Metalna Legura", "Krhotina Kristala",
+      "Krio-Ledena Prizma", "Oblak Maglice", "Orbitalni Prsten", "Zvjezdana Jezgra",
+      "Praznina Protojezgre", "Bazaltni Pojas", "Granitni Arhipelag", "Metalna Kovačnica", "Kristalno Prostranstvo",
+      "Krio-Magličasti Tok", "Prstenasti Levijatan", "Sunčeva Korona", "Galaktički Vrtlog", "Beskonačni Kontinuum"
+    ],
+    sr: [
+      "Бескрајно Геометријско Вајање Светова", "Изаберите Језик", "Претражи језик...", "Није пронађен језик", "Започни Вајање",
+      "Настави Свет", "Нови Свет", "Маса", "Фаза", "Спојено",
+      "Рекорд", "Пулс Привлачења", "Звук Укључен", "Искључено", "Језик",
+      "Подешавања", "Затвори", "Џојстик на Екрану", "Ауто", "Укључено",
+      "Искључено", "Управљање Показивачем", "Прати Курсор", "Држи за Смер", "Ресетуј Сав Напредак",
+      "Потврдити Ресет?", "Откажи", "Кретање: Миш / Додир / WASD · Пулс: Размак / Shift", "Достигнута Космичка Фаза", "Нови Геометријски Слој",
+      "Нови Рекорд", "Циклус", "Паузирано", "Настави",
+      "Базалтна Стена", "Гранитна Плоча", "Метална Легура", "Крхотина Кристала",
+      "Крио-Ледена Призма", "Облак Маглине", "Орбитални Прстен", "Звездано Језгро",
+      "Празнина Протојезгра", "Базалтни Појас", "Гранитни Архипелаг", "Метална Ковачница", "Кристално Пространство",
+      "Крио-Магличасти Ток", "Прстенасти Левијатан", "Сунчева Корона", "Галактички Вртлог", "Бескрајни Континуум"
+    ],
+    sl: [
+      "Neskončno Geometrijsko Oblikovanje Svetov", "Izberite Jezik", "Išči jezik...", "Jezik ni najden", "Začni Oblikovanje",
+      "Nadaljuj Svet", "Novi Svet", "Masa", "Faza", "Združeno",
+      "Rekord", "Privlačni Pulz", "Zvok Vklopljen", "Utišano", "Jezik",
+      "Nastavitve", "Zapri", "Zaslonska Krmilna Palica", "Samodejno", "Vklopljeno",
+      "Izklopljeno", "Krmiljenje Kazalca", "Sledi Kazalcu", "Drži za Smer", "Ponastavi Ves Napredek",
+      "Potrdi Ponastavitev?", "Prekliči", "Premik: Miška / Dotik / WASD · Pulz: Presledek / Shift", "Dosežena Kozmična Faza", "Nova Geometrijska Plast",
+      "Novi Rekord", "Cikel", "Zaustavljeno", "Nadaljuj",
+      "Bazaltna Skala", "Granitna Plošča", "Kovinska Zlitina", "Kristalni Drobec",
+      "Krio-Ledena Prizma", "Meglični Oblak", "Orbitalni Obroč", "Zvezdno Jedro",
+      "Praznina Protojedra", "Bazaltni Pas", "Granitni Arhipelag", "Kovinska Kovačnica", "Kristalna Širina",
+      "Krio-Meglični Tok", "Obročasti Leviatan", "Sončeva Korona", "Galaktični Vrtinec", "Neskončni Kontinuum"
+    ],
+    lt: [
+      "Begalinis Geometrinis Pasaulių Formavimas", "Pasirinkite Kalbą", "Ieškoti kalbos...", "Kalba nerasta", "Pradėti Formavimą",
+      "Tęsti Pasaulį", "Naujas Pasaulis", "Masė", "Etapas", "Sujungta",
+      "Rekordas", "Traukos Impulsas", "Garsas Įjungtas", "Nutildyta", "Kalba",
+      "Nustatymai", "Uždaryti", "Ekrano Vairasvirtė", "Auto", "Įjungta",
+      "Išjungta", "Žymeklio Valdymas", "Sekti Žymeklį", "Laikyti Nuspaudus", "Atkurti Visą Pažangą",
+      "Patvirtinti Atkūrimą?", "Atšaukti", "Judėjimas: Pelė / Lietimas / WASD · Impulsas: Tarpas / Shift", "Pasiektas Kosminis Etapas", "Naujas Geometrinis Sluoksnis",
+      "Naujas Rekordas", "Ciklas", "Pristabdyta", "Tęsti",
+      "Bazalto Uoliena", "Granito Plokštė", "Metalo Lydinys", "Kristalo Šukė",
+      "Krio-Ledo Prizmė", "Ūko Debesis", "Orbitinis Žiedas", "Žvaigždės Šerdis",
+      "Protošerdies Tuštuma", "Bazalto Juosta", "Granito Salynas", "Metalo Kalvė", "Kristalinė Platybė",
+      "Krio-Ūko Srovė", "Žieduotasis Leviatanas", "Saulės Korona", "Galaktinis Sūkurys", "Begalinis Kontinuumas"
+    ],
+    lv: [
+      "Bezgalīga Ģeometriska Pasauļu Veidošana", "Izvēlieties Valodu", "Meklēt valodu...", "Valoda nav atrasta", "Sākt Veidošanu",
+      "Turpināt Pasauli", "Jauna Pasaule", "Masa", "Posms", "Apvienots",
+      "Rekords", "Pievilkšanas Impulss", "Skaņa Ieslēgta", "Apklusināts", "Valoda",
+      "Iestatījumi", "Aizvērt", "Ekrāna Kursorsvira", "Auto", "Ieslēgts",
+      "Izslēgts", "Rādītāja Vadība", "Sekot Kursoram", "Turēt Vadībai", "Atiestatīt Visu Progresu",
+      "Apstiprināt Atiestatīšanu?", "Atcelt", "Kustība: Pele / Pieskāriens / WASD · Impulss: Atstarpe / Shift", "Sasniegts Kosmiskais Posms", "Jauns Ģeometriskais Slānis",
+      "Jauns Rekords", "Cikls", "Pauzēts", "Turpināt",
+      "Bazalta Iezis", "Granīta Plāksne", "Metāla Sakausējums", "Kristāla Šķemba",
+      "Krio-Ledus Prizma", "Miglāja Mākonis", "Orbitālais Gredzens", "Zvaigžņu Kodols",
+      "Protokodola Tukšums", "Bazalta Josta", "Granīta Arhipelāgs", "Metāla Kalve", "Kristāla Plašums",
+      "Krio-Miglāja Plūsma", "Gredzenotais Leviatāns", "Saules Korona", "Galaktiskais Virpulis", "Bezgalīgais Kontinuums"
+    ],
+    et: [
+      "Lõputu Geomeetriline Maailmavormimine", "Vali Keel", "Otsi keelt...", "Sobivat keelt ei leitud", "Alusta Vormimist",
+      "Jätka Maailma", "Uus Maailm", "Mass", "Etapp", "Ühendatud",
+      "Rekord", "Tõmbeimpulss", "Heli Sees", "Vaigistatud", "Keel",
+      "Seaded", "Sulge", "Ekraani Juhtkang", "Auto", "Sees",
+      "Väljas", "Kursori Juhtimine", "Järgi Kursorit", "Hoia Juhtimiseks", "Lähtesta Kogu Edenemine",
+      "Kinnita Lähtestamine?", "Tühista", "Liikumine: Hiir / Puude / WASD · Impulss: Tühik / Shift", "Kosmiline Etapp Saavutatud", "Uus Geomeetriline Kiht",
+      "Uus Rekord", "Tsükkel", "Peatatud", "Jätka",
+      "Basaltkivim", "Graniitplaat", "Metallisulam", "Kristallikild",
+      "Krüo-Jääprisma", "Udukogupilv", "Orbiidirõngas", "Tähevalgustuum",
+      "Prototuuma Tühjus", "Basaldivöö", "Graniitsaarestik", "Metallisepikoda", "Kristalliavarus",
+      "Krüo-Uduvoog", "Rõngastatud Leviaatan", "Päikesekroon", "Galaktiline Keeris", "Lõputu Kontiinum"
+    ],
+    ca: [
+      "Escultura Geomètrica Infinita de Mons", "Tria l'Idioma", "Cerca idioma...", "No s'ha trobat cap idioma", "Comença a Esculpir",
+      "Continua el Món", "Món Nou", "Massa", "Fase", "Fusionats",
+      "Rècord", "Pols d'Atracció", "So Activat", "Silenciat", "Idioma",
+      "Configuració", "Tanca", "Palanca en Pantalla", "Auto", "Activat",
+      "Desactivat", "Control del Punter", "Segueix el Cursor", "Mantén Premut", "Reinicia Tot el Progrés",
+      "Confirmar Reinici?", "Cancel·la", "Mou: Ratolí / Tàctil / WASD · Pols: Espai / Shift", "Fase Còsmica Assolida", "Nova Capa Geomètrica",
+      "Nou Rècord", "Cicle", "En Pausa", "Reprèn",
+      "Roca Basàltica", "Llosa de Granit", "Aliatge Metàl·lic", "Fragment de Cristall",
+      "Prisma Crio-Gel", "Núvol Nebular", "Anell Orbital", "Nucli Estel·lar",
+      "Buit Protonuclear", "Cinturó de Basalt", "Arxipèlag de Granit", "Farga Metàl·lica", "Expansió Cristallina",
+      "Deriva Crionebular", "Leviatan Anellat", "Corona Solar", "Vòrtex Galàctic", "Continu Infinit"
+    ],
+    eu: [
+      "Munduen Eskultura Geometriko Amaigabea", "Aukeratu Hizkuntza", "Bilatu hizkuntza...", "Ez da hizkuntzarik aurkitu", "Hasi Zizelkatzen",
+      "Jarraitu Mundua", "Mundu Berria", "Masa", "Etapa", "Bateratuta",
+      "Marka", "Erakarpen Pultsua", "Soinua Piztuta", "Mutututa", "Hizkuntza",
+      "Ezarpenak", "Itxi", "Pantailako Palanka", "Auto", "Piztuta",
+      "Itzalita", "Kurtsore Kontrola", "Jarraitu Kurtsorea", "Eutsi Gidatzeko", "Berrezarri Aurrerapen Guztia",
+      "Berretsi Berrezartzea?", "Utzi", "Mugitu: Sagua / Ukipena / WASD · Pultsua: Zuriunea / Shift", "Etapa Kosmikoa Lortuta", "Geruza Geometriko Berria",
+      "Marka Berria", "Zikloa", "Pausatuta", "Jarraitu",
+      "Basalto Harria", "Granito Lauza", "Aleazio Metalikoa", "Kristal Zatia",
+      "Krio-Izotz Prisma", "Nebulosa Hodeia", "Orbita Eraztuna", "Izar Argi Nukleoa",
+      "Proto-Nukleo Hutsa", "Basalto Gerrikoa", "Granito Artxipelagoa", "Metal Ola", "Zabalera Kristalinoa",
+      "Krio-Nebulosa Jarioa", "Eraztunadun Lebiatana", "Eguzki Koroa", "Zurrunbilo Galaktikoa", "Jarraitutasun Amaigabea"
+    ],
+    gl: [
+      "Escultura Xeométrica Infinita de Mundos", "Escoller Idioma", "Buscar idioma...", "Non se atopou ningún idioma", "Comezar a Esculpir",
+      "Continuar Mundo", "Novo Mundo", "Masa", "Fase", "Fusionados",
+      "Marca", "Pulso de Atracción", "Son Activado", "Silenciado", "Idioma",
+      "Axustes", "Pechar", "Joystick en Pantalla", "Auto", "Activado",
+      "Desactivado", "Control do Punteiro", "Seguir Cursor", "Manter Premido", "Restablecer Todo o Progreso",
+      "Confirmar Restablecemento?", "Cancelar", "Mover: Rato / Táctil / WASD · Pulso: Espazo / Shift", "Fase Cósmica Alcanzada", "Nova Capa Xeométrica",
+      "Nova Marca", "Ciclo", "En Pausa", "Retomar",
+      "Rocha Basáltica", "Lousa de Granito", "Aliaxe Metálica", "Fragmento de Cristal",
+      "Prisma Crioxénico", "Nube Nebulosa", "Anel Orbital", "Núcleo Estelar",
+      "Baleiro Protonuclear", "Cinto de Basalto", "Arquipélago de Granito", "Forxa Metálica", "Expansión Cristalina",
+      "Deriva Crionebulosa", "Leviatán Anelado", "Coroa Solar", "Vórtice Galáctico", "Continuo Infinito"
+    ],
+    ta: [
+      "முடிவற்ற வடிவியல் உலகச் செதுக்கல்", "மொழியைத் தேர்ந்தெடுக்கவும்", "மொழியைத் தேடு...", "பொருந்தும் மொழி இல்லை", "செதுக்கத் தொடங்கு",
+      "உலகைத் தொடரவும்", "புதிய உலகம்", "நிறை", "நிலை", "இணைக்கப்பட்டவை",
+      "சிறந்த பதிவு", "ஈர்ப்புத் துடிப்பு", "ஒலி இயக்கம்", "ஒலி நிறுத்தம்", "மொழி",
+      "அமைப்புகள்", "மூடு", "திரை இயக்கி", "தானியங்கி", "இயக்கு",
+      "நிறுத்து", "சுட்டி இயக்கம்", "சுட்டியைப் பின்தொடர்", "அழுத்தி இயக்கு", "அனைத்து முன்னேற்றத்தையும் மீட்டமை",
+      "மீட்டமைப்பை உறுதிப்படுத்து?", "ரத்து செய்", "நகர்வு: சுட்டி / தொடுதல் / WASD · துடிப்பு: Space / Shift", "அண்ட நிலை எட்டப்பட்டது", "புதிய வடிவியல் அடுக்கு உருவானது",
+      "புதிய சாதனை", "சுழற்சி", "நிறுத்தப்பட்டது", "தொடர்",
+      "பசால்ட் பாறை", "கிரானைட் பலகை", "உலோகக் கலவை", "படிகத் துண்டு",
+      "பனி முப்பட்டகம்", "நெபுலா மேகம்", "சுற்றுப்பாதை வளையம்", "நட்சத்திர ஒளி மையம்",
+      "ஆதி-மைய வெற்றிடம்", "பசால்ட் வளையம்", "கிரானைட் தீவுக்கூட்டம்", "உலோக உலை", "படிகப் பரப்பு",
+      "பனி-நெபுலா ஓட்டம்", "வளையப் பெருங்கோள்", "சூரிய ஒளிவட்டம்", "விண்மீன் சுழல்", "முடிவற்ற தொடர்ச்சி"
+    ],
+    te: [
+      "అనంత జ్యామితీయ ప్రపంచ శిల్పకళ", "భాషను ఎంచుకోండి", "భాషను వెతకండి...", "సరిపోయే భాష కనుగొనబడలేదు", "శిల్పకళ ప్రారంభించండి",
+      "ప్రపంచాన్ని కొనసాగించండి", "కొత్త ప్రపంచం", "ద్రవ్యరాశి", "దశ", "విలీనమైనవి",
+      "అత్యుత్తమం", "ఆకర్షణ స్పందన", "ధ్వని ఆన్", "మ్యూట్", "భాష",
+      "సెట్టింగ్‌లు", "మూసివేయండి", "స్క్రీన్ జాయ్‌స్టిక్", "ఆటో", "ఆన్",
+      "ఆఫ్", "పాయింటర్ నియంత్రణ", "కర్సర్‌ను అనుసరించు", "నొక్కి నడపండి", "అన్ని పురోగతిని రీసెట్ చేయండి",
+      "రీసెట్ నిర్ధారించాలా?", "రద్దు చేయండి", "కదలిక: మౌస్ / టచ్ / WASD · స్పందన: Space / Shift", "విశ్వ దశ చేరుకుంది", "కొత్త జ్యామితీయ పొర ఏర్పడింది",
+      "కొత్త రికార్డు", "చక్రం", "పాజ్ చేయబడింది", "కొనసాగించండి",
+      "బసాల్ట్ శిల", "గ్రానైట్ పలక", "లోహ మిశ్రమం", "స్ఫటిక ముక్క",
+      "మంచు పట్టకం", "నెబ్యులా మేఘం", "కక్ష్యా వలయం", "నక్షత్ర కాంతి కేంద్రం",
+      "ఆది-కేంద్ర శూన్యం", "బసాల్ట్ వలయం", "గ్రానైట్ ద్వీపసమూహం", "లోహ కొలిమి", "స్ఫటిక విస్తీర్ణం",
+      "మంచు-నెబ్యులా ప్రవాహం", "వలయ మహాగ్రహం", "సౌర కిరీటం", "పాలపుంత సుడిగుండం", "అనంత ప్రవాహం"
+    ],
+    mr: [
+      "अंतहीन भौमितिक विश्व शिल्प", "भाषा निवडा", "भाषा शोधा...", "जुळणारी भाषा सापडली नाही", "शिल्प सुरू करा",
+      "विश्व सुरू ठेवा", "नवीन विश्व", "वस्तुमान", "टप्पा", "विलीन",
+      "सर्वोत्तम", "आकर्षण स्पंद", "ध्वनी चालू", "मूक", "भाषा",
+      "सेटिंग्ज", "बंद करा", "स्क्रीन जॉयस्टिक", "स्वयं", "चालू",
+      "बंद", "पॉइंटर नियंत्रण", "कर्सर मागोवा", "दाबून चालवा", "सर्व प्रगती रीसेट करा",
+      "रीसेटची पुष्टी करायची?", "रद्द करा", "हालचाल: माऊस / स्पर्श / WASD · स्पंद: Space / Shift", "वैश्विक टप्पा गाठला", "नवीन भौमितिक स्तर तयार",
+      "नवीन विक्रम", "चक्र", "थांबवले", "सुरू ठेवा",
+      "बेसाल्ट खडक", "ग्रॅनाइट फरशी", "धातू मिश्रण", "स्फटिक तुकडा",
+      "हिम लोलक", "तेजोमेघ ढग", "कक्षीय कडे", "तारा प्रकाश गाभा",
+      "आदि-गाभा पोकळी", "बेसाल्ट पट्टा", "ग्रॅनाइट द्वीपसमूह", "धातू भट्टी", "स्फटिक विस्तार",
+      "हिम-तेजोमेघ प्रवाह", "वलयांकित महाग्रह", "सौर मुकुट", "आकाशगंगा भोवरा", "अंतहीन सातत्य"
+    ],
+    gu: [
+      "અનંત ભૌમિતિક વિશ્વ શિલ્પ", "ભાષા પસંદ કરો", "ભાષા શોધો...", "કોઈ મેળ ખાતી ભાષા મળી નથી", "શિલ્પ શરૂ કરો",
+      "વિશ્વ ચાલુ રાખો", "નવું વિશ્વ", "દળ", "તબક્કો", "વિલીન",
+      "શ્રેષ્ઠ", "આકર્ષણ સ્પંદ", "અવાજ ચાલુ", "મૂંગું", "ભાષા",
+      "સેટિંગ્સ", "બંધ કરો", "સ્ક્રીન જોયસ્ટિક", "ઓટો", "ચાલુ",
+      "બંધ", "પોઇન્ટર નિયંત્રણ", "કર્સર અનુસરો", "દબાવીને ચલાવો", "બધી પ્રગતિ રીસેટ કરો",
+      "રીસેટની પુષ્ટિ?", "રદ કરો", "ગતિ: માઉસ / ટચ / WASD · સ્પંદ: Space / Shift", "બ્રહ્માંડ તબક્કો પ્રાપ્ત", "નવું ભૌમિતિક સ્તર બન્યું",
+      "નવો રેકોર્ડ", "ચક્ર", "થોભેલું", "ચાલુ રાખો",
+      "બેસાલ્ટ ખડક", "ગ્રેનાઇટ પટ્ટી", "ધાતુ મિશ્રણ", "સ્ફટિક ટુકડો",
+      "હિમ પ્રિઝમ", "નિહારિકા વાદળ", "કક્ષીય વલય", "તારા પ્રકાશ કેન્દ્ર",
+      "આદિ-કેન્દ્ર શૂન્ય", "બેસાલ્ટ પટ્ટો", "ગ્રેનાઇટ દ્વીપસમૂહ", "ધાતુ ભઠ્ઠી", "સ્ફટિક વિસ્તાર",
+      "હિમ-નિહારિકા પ્રવાહ", "વલયિત મહાગ્રહ", "સૌર મુકુટ", "આકાશગંગા વમળ", "અનંત સાતત્ય"
+    ],
+    kn: [
+      "ಅನಂತ ಜ್ಯಾಮಿತೀಯ ಲೋಕ ಶಿಲ್ಪ", "ಭಾಷೆ ಆಯ್ಕೆಮಾಡಿ", "ಭಾಷೆ ಹುಡುಕಿ...", "ಯಾವುದೇ ಭಾಷೆ ಕಂಡುಬಂದಿಲ್ಲ", "ಶಿಲ್ಪ ಪ್ರಾರಂಭಿಸಿ",
+      "ಲೋಕ ಮುಂದುವರಿಸಿ", "ಹೊಸ ಲೋಕ", "ದ್ರವ್ಯರಾಶಿ", "ಹಂತ", "ವಿಲೀನ",
+      "ಅತ್ಯುತ್ತಮ", "ಆಕರ್ಷಣ ಸ್ಪಂದನ", "ಧ್ವನಿ ಆನ್", "ಮ್ಯೂಟ್", "ಭಾಷೆ",
+      "ಸೆಟ್ಟಿಂಗ್‌ಗಳು", "ಮುಚ್ಚಿ", "ಪರದೆ ಜಾಯ್‌ಸ್ಟಿಕ್", "ಸ್ವಯಂ", "ಆನ್",
+      "ಆಫ್", "ಪಾಯಿಂಟರ್ ನಿಯಂತ್ರಣ", "ಕರ್ಸರ್ ಅನುಸರಿಸಿ", "ಹಿಡಿದು ಚಲಿಸಿ", "ಎಲ್ಲಾ ಪ್ರಗತಿ ಮರುಹೊಂದಿಸಿ",
+      "ಮರುಹೊಂದಿಸಲು ದೃಢೀಕರಿಸುವಿರಾ?", "ರದ್ದುಮಾಡಿ", "ಚಲನೆ: ಮೌಸ್ / ಸ್ಪರ್ಶ / WASD · ಸ್ಪಂದನ: Space / Shift", "ವಿಶ್ವ ಹಂತ ತಲುಪಿದೆ", "ಹೊಸ ಜ್ಯಾಮಿತೀಯ ಪದರ ರಚನೆ",
+      "ಹೊಸ ದಾಖಲೆ", "ಚಕ್ರ", "ವಿರಾಮ", "ಮುಂದುವರಿಸಿ",
+      "ಬಸಾಲ್ಟ್ ಬಂಡೆ", "ಗ್ರಾನೈಟ್ ಹಲಗೆ", "ಲೋಹದ ಮಿಶ್ರಣ", "ಸ್ಫಟಿಕ ಚೂರು",
+      "ಹಿಮ ಪ್ರಿಸಂ", "ನೀಹಾರಿಕೆ ಮೋಡ", "ಕಕ್ಷೀಯ ಉಂಗುರ", "ನಕ್ಷತ್ರ ಬೆಳಕಿನ ತಿರುಳು",
+      "ಆದಿ-ತಿರುಳು ಶೂನ್ಯ", "ಬಸಾಲ್ಟ್ ಪಟ್ಟಿ", "ಗ್ರಾನೈಟ್ ದ್ವೀಪಸಮೂಹ", "ಲೋಹದ ಕುಲುಮೆ", "ಸ್ಫಟಿಕ ವಿಸ್ತಾರ",
+      "ಹಿಮ-ನೀಹಾರಿಕೆ ಪ್ರವಾಹ", "ಉಂಗುರದ ಮಹಾಗ್ರಹ", "ಸೌರ ಕಿರೀಟ", "ಗ್ಯಾಲಕ್ಸಿ ಸುಳಿ", "ಅನಂತ ನಿರಂತರತೆ"
+    ],
+    ml: [
+      "അനന്ത ജ്യാമിതീയ ലോക ശില്പനിർമ്മാണം", "ഭാഷ തിരഞ്ഞെടുക്കുക", "ഭാഷ തിരയുക...", "യോജിച്ച ഭാഷ കണ്ടെത്തിയില്ല", "നിർമ്മാണം തുടങ്ങുക",
+      "ലോകം തുടരുക", "പുതിയ ലോകം", "പിണ്ഡം", "ഘട്ടം", "ലയിപ്പിച്ചവ",
+      "മികച്ചത്", "ആകർഷണ സ്പന്ദനം", "ശബ്ദം ഓൺ", "നിശ്ശബ്ദം", "ഭാഷ",
+      "ക്രമീകരണങ്ങൾ", "അടയ്ക്കുക", "സ്ക്രീൻ ജോയ്സ്റ്റിക്", "ഓട്ടോ", "ഓൺ",
+      "ഓഫ്", "പോയിന്റർ നിയന്ത്രണം", "കഴ്സർ പിന്തുടരുക", "അമർത്തി നയിക്കുക", "എല്ലാ പുരോഗതിയും പുനഃസജ്ജമാക്കുക",
+      "പുനഃസജ്ജമാക്കണോ?", "റദ്ദാക്കുക", "നീക്കം: മൗസ് / ടച്ച് / WASD · സ്പന്ദനം: Space / Shift", "പ്രപഞ്ച ഘട്ടം നേടി", "പുതിയ ജ്യാമിതീയ പാളി രൂപപ്പെട്ടു",
+      "പുതിയ റെക്കോർഡ്", "ചക്രം", "താൽക്കാലിക വിരാമം", "തുടരുക",
+      "ബസാൾട്ട് പാറ", "ഗ്രാനൈറ്റ് പാളി", "ലോഹ സങ്കരം", "സ്ഫടിക ശകലം",
+      "ഹിമ പ്രിസം", "നെബുല മേഘം", "ഭ്രമണപഥ വലയം", "നക്ഷത്ര വെളിച്ച കേന്ദ്രം",
+      "ആദിമ കേന്ദ്ര ശൂന്യത", "ബസാൾട്ട് വലയം", "ഗ്രാനൈറ്റ് ദ്വീപസമൂഹം", "ലോഹ ചൂള", "സ്ഫടിക വിസ്തൃതി",
+      "ഹിമ-നെബുല പ്രവാഹം", "വലയങ്ങളുള്ള ഭീമൻ", "സൗര കിരീടം", "ഗാലക്സി ചുഴി", "അനന്ത തുടർച്ച"
+    ],
+    pa: [
+      "ਅਨੰਤ ਜਿਓਮੈਟ੍ਰਿਕ ਸੰਸਾਰ ਸਿਰਜਣਾ", "ਭਾਸ਼ਾ ਚੁਣੋ", "ਭਾਸ਼ਾ ਖੋਜੋ...", "ਕੋਈ ਢੁੱਕਵੀਂ ਭਾਸ਼ਾ ਨਹੀਂ ਮਿਲੀ", "ਸਿਰਜਣਾ ਸ਼ੁਰੂ ਕਰੋ",
+      "ਸੰਸਾਰ ਜਾਰੀ ਰੱਖੋ", "ਨਵਾਂ ਸੰਸਾਰ", "ਪੁੰਜ", "ਪੜਾਅ", "ਮਿਲਾਏ",
+      "ਸਰਵੋਤਮ", "ਖਿੱਚ ਤਰੰਗ", "ਆਵਾਜ਼ ਚਾਲੂ", "ਚੁੱਪ", "ਭਾਸ਼ਾ",
+      "ਸੈਟਿੰਗਾਂ", "ਬੰਦ ਕਰੋ", "ਸਕ੍ਰੀਨ ਜੋਇਸਟਿਕ", "ਆਟੋ", "ਚਾਲੂ",
+      "ਬੰਦ", "ਪੁਆਇੰਟਰ ਕੰਟਰੋਲ", "ਕਰਸਰ ਪਿੱਛੇ", "ਦਬਾ ਕੇ ਚਲਾਓ", "ਸਾਰੀ ਤਰੱਕੀ ਰੀਸੈਟ ਕਰੋ",
+      "ਰੀਸੈਟ ਪੱਕਾ ਕਰੋ?", "ਰੱਦ ਕਰੋ", "ਚਾਲ: ਮਾਊਸ / ਟੱਚ / WASD · ਤਰੰਗ: Space / Shift", "ਬ੍ਰਹਿਮੰਡੀ ਪੜਾਅ ਪ੍ਰਾਪਤ", "ਨਵੀਂ ਜਿਓਮੈਟ੍ਰਿਕ ਪਰਤ ਬਣੀ",
+      "ਨਵਾਂ ਰਿਕਾਰਡ", "ਚੱਕਰ", "ਰੁਕਿਆ", "ਜਾਰੀ ਰੱਖੋ",
+      "ਬੇਸਾਲਟ ਚੱਟਾਨ", "ਗ੍ਰੇਨਾਈਟ ਸਿਲ", "ਧਾਤੂ ਮਿਸ਼ਰਣ", "ਕ੍ਰਿਸਟਲ ਟੁਕੜਾ",
+      "ਬਰਫ਼ ਪ੍ਰਿਜ਼ਮ", "ਨੇਬੁਲਾ ਬੱਦਲ", "ਔਰਬਿਟਲ ਰਿੰਗ", "ਤਾਰਾ ਰੌਸ਼ਨੀ ਕੇਂਦਰ",
+      "ਮੁੱਢਲਾ ਕੇਂਦਰ ਖਲਾਅ", "ਬੇਸਾਲਟ ਪੱਟੀ", "ਗ੍ਰੇਨਾਈਟ ਟਾਪੂ", "ਧਾਤੂ ਭੱਠੀ", "ਕ੍ਰਿਸਟਲ ਪਸਾਰ",
+      "ਬਰਫ਼-ਨੇਬੁਲਾ ਵਹਾਅ", "ਛੱਲੇਦਾਰ ਗ੍ਰਹਿ", "ਸੂਰਜੀ ਤਾਜ", "ਗਲੈਕਸੀ ਭੰਵਰ", "ਅਨੰਤ ਨਿਰੰਤਰਤਾ"
+    ],
+    sw: [
+      "Uchongaji wa Dunia za Kijiometri Usio na Mwisho", "Chagua Lugha", "Tafuta lugha...", "Hakuna lugha iliyopatikana", "Anza Kuchonga",
+      "Endelea na Dunia", "Dunia Mpya", "Uzito", "Hatua", "Zimeungwa",
+      "Rekodi", "Msukumo wa Mvuto", "Sauti Imewashwa", "Kimya", "Lugha",
+      "Mipangilio", "Funga", "Kijiti cha Skrini", "Otomatiki", "Washa",
+      "Zima", "Uendeshaji wa Kielekezi", "Fuata Kielekezi", "Shikilia Kuongoza", "Weka Upya Maendeleo Yote",
+      "Thibitisha Kuweka Upya?", "Ghairi", "Sogeza: Kipanya / Mguso / WASD · Msukumo: Space / Shift", "Hatua ya Anga Imefikiwa", "Tabaka Jipya la Kijiometri",
+      "Rekodi Mpya", "Mzunguko", "Imesitishwa", "Endelea",
+      "Mwamba wa Basalt", "Bamba la Granite", "Mchanganyiko wa Chuma", "Kipande cha Kioo",
+      "Prisimu ya Barafu", "Wingu la Nebula", "Pete ya Mzunguko", "Kiini cha Mwanga wa Nyota",
+      "Uwazi wa Kiini cha Awali", "Ukanda wa Basalt", "Visiwa vya Granite", "Tanuri la Chuma", "Uwanda wa Kioo",
+      "Mtiririko wa Barafu-Nebula", "Sayari yenye Pete", "Taji la Jua", "Kimbunga cha Galaksi", "Mwendelezo Usio na Mwisho"
+    ],
+    am: [
+      "ገደብ የሌለው የጂኦሜትሪ ዓለም ቅርጽ", "ቋንቋ ይምረጡ", "ቋንቋ ይፈልጉ...", "ተዛማጅ ቋንቋ አልተገኘም", "ቅርጽ መስራት ጀምር",
+      "ዓለሙን ቀጥል", "አዲስ ዓለም", "ክብደት", "ደረጃ", "የተዋሃዱ",
+      "ከፍተኛ", "የመሳብ ምት", "ድምጽ በርቷል", "ድምጽ ጠፍቷል", "ቋንቋ",
+      "ቅንብሮች", "ዝጋ", "የማያ ገጽ መቆጣጠሪያ", "ራስ-ሰር", "በርቷል",
+      "ጠፍቷል", "የጠቋሚ መቆጣጠሪያ", "ጠቋሚውን ተከተል", "ይዘው ያሽከርክሩ", "ሁሉንም እድገት ዳግም አስጀምር",
+      "ዳግም ማስጀመር ይረጋገጥ?", "ሰርዝ", "እንቅስቃሴ: መዳፊት / ንክኪ / WASD · ምት: Space / Shift", "የጠፈር ደረጃ ተደርሷል", "አዲስ የጂኦሜትሪ ንብርብር ተፈጠረ",
+      "አዲስ ክብረወሰን", "ዑደት", "ቆሟል", "ቀጥል",
+      "ባሳልት ድንጋይ", "ግራናይት ንጣፍ", "የብረት ቅይጥ", "የክሪስታል ስብርባሪ",
+      "የበረዶ ፕሪዝም", "ኔቡላ ደመና", "የምህዋር ቀለበት", "የኮከብ ብርሃን እምብርት",
+      "ቀዳሚ እምብርት ባዶነት", "የባሳልት ቀበቶ", "የግራናይት ደሴቶች", "የብረት እቶን", "የክሪስታል ስፋት",
+      "የበረዶ-ኔቡላ ፍሰት", "ቀለበታማ ግዙፍ ፕላኔት", "የፀሐይ ዘውድ", "የጋላክሲ አዙሪት", "ገደብ የለሽ ቀጣይነት"
+    ],
+    az: [
+      "Sonsuz Həndəsi Dünya Formalaşdırma", "Dil Seçin", "Dil axtar...", "Uyğun dil tapılmadı", "Formalaşdırmaya Başla",
+      "Dünyaya Davam Et", "Yeni Dünya", "Kütlə", "Mərhələ", "Birləşdirildi",
+      "Rekord", "Cəzb İmpulsu", "Səs Açıqdır", "Səssiz", "Dil",
+      "Ayarlar", "Bağla", "Ekran Coystiki", "Avto", "Açıq",
+      "Bağlı", "Göstərici İdarəsi", "Kursoru İzlə", "Saxlayaraq Yönəlt", "Bütün İrəliləyişi Sıfırla",
+      "Sıfırlama Təsdiqlənsin?", "Ləğv Et", "Hərəkət: Siçan / Toxunuş / WASD · İmpuls: Boşluq / Shift", "Kosmik Mərhələyə Çatıldı", "Yeni Həndəsi Qat Yarandı",
+      "Yeni Rekord", "Dövr", "Fasilə", "Davam Et",
+      "Bazalt Qayası", "Qranit Lövhə", "Metal Ərintisi", "Kristal Qırıntısı",
+      "Krio-Buz Prizması", "Dumanlıq Buludu", "Orbital Halqa", "Ulduz İşığı Nüvəsi",
+      "İlkin Nüvə Boşluğu", "Bazalt Qurşağı", "Qranit Arxipelaqı", "Metal Kürəsi", "Kristal Genişlik",
+      "Krio-Dumanlıq Axını", "Halqalı Nəhəng", "Günəş Tacı", "Qalaktik Burulğan", "Sonsuz Davamlılıq"
+    ],
+    kk: [
+      "Шексіз Геометриялық Әлем Мүсіндеу", "Тілді Таңдау", "Тілді іздеу...", "Сәйкес тіл табылмады", "Мүсіндеуді Бастау",
+      "Әлемді Жалғастыру", "Жаңа Әлем", "Масса", "Кезең", "Біріктірілді",
+      "Рекорд", "Тартылыс Импульсі", "Дыбыс Қосулы", "Дыбыссыз", "Тіл",
+      "Баптаулар", "Жабу", "Экран Джойстигі", "Авто", "Қосулы",
+      "Өшірулі", "Меңзер Басқаруы", "Курсорды Еру", "Басып Басқару", "Барлық Прогресті Қалпына Келтіру",
+      "Қалпына Келтіруді Растау?", "Бас Тарту", "Қозғалыс: Тінтуір / Түрту / WASD · Импульс: Бос орын / Shift", "Ғарыштық Кезеңге Жетті", "Жаңа Геометриялық Қабат",
+      "Жаңа Рекорд", "Цикл", "Кідіріс", "Жалғастыру",
+      "Базальт Тасы", "Гранит Тақтасы", "Металл Қорытпасы", "Кристалл Сынығы",
+      "Крио-Мұз Призмасы", "Тұмандық Бұлты", "Орбиталық Сақина", "Жұлдыз Жарығы Ядросы",
+      "Бастапқы Ядро Бостығы", "Базальт Белдеуі", "Гранит Архипелагы", "Металл Ұстаханасы", "Кристалл Кеңістігі",
+      "Крио-Тұмандық Ағыны", "Сақиналы Алып", "Күн Тәжі", "Галактикалық Құйын", "Шексіз Континуум"
+    ],
+    uz: [
+      "Cheksiz Geometrik Dunyo Shakllantirish", "Tilni Tanlang", "Til qidirish...", "Mos til topilmadi", "Shakllantirishni Boshlash",
+      "Dunyoni Davom Ettirish", "Yangi Dunyo", "Massa", "Bosqich", "Birlashtirildi",
+      "Rekord", "Tortish Impulsi", "Ovoz Yoqilgan", "Ovoz Oʻchirilgan", "Til",
+      "Sozlamalar", "Yopish", "Ekran Joystigi", "Avto", "Yoqilgan",
+      "Oʻchirilgan", "Koʻrsatkich Boshqaruvi", "Kursorni Kuzatish", "Bosib Boshqarish", "Barcha Natijani Tiklash",
+      "Tiklashni Tasdiqlaysizmi?", "Bekor Qilish", "Harakat: Sichqoncha / Sensor / WASD · Impuls: Probel / Shift", "Kosmik Bosqichga Yetildi", "Yangi Geometrik Qatlam",
+      "Yangi Rekord", "Sikl", "Pauza", "Davom Ettirish",
+      "Bazalt Toshi", "Granit Plitasi", "Metall Qotishma", "Kristall Boʻlagi",
+      "Krio-Muz Prizmasi", "Tumanlik Buluti", "Orbital Halqa", "Yulduz Nuri Yadrosi",
+      "Ilk Yadro Boʻshligʻi", "Bazalt Kamari", "Granit Arxipelagi", "Metall Oʻchogʻi", "Kristall Kenglik",
+      "Krio-Tumanlik Oqimi", "Halqali Gigant", "Quyosh Toji", "Galaktik Girdob", "Cheksiz Davomiylik"
+    ],
+    ka: [
+      "სამყაროთა უსასრულო გეომეტრიული ძერწვა", "აირჩიეთ ენა", "ენის ძიება...", "ენა ვერ მოიძებნა", "ძერწვის დაწყება",
+      "სამყაროს გაგრძელება", "ახალი სამყარო", "მასა", "ეტაპი", "შერწყმული",
+      "რეკორდი", "მიზიდვის იმპულსი", "ხმა ჩართულია", "უხმო", "ენა",
+      "პარამეტრები", "დახურვა", "ეკრანის ჯოისტიკი", "ავტო", "ჩართული",
+      "გამორთული", "მაჩვენებლით მართვა", "კურსორის დევნა", "დაჭერით მართვა", "პროგრესის განულება",
+      "დაადასტურეთ განულება?", "გაუქმება", "მოძრაობა: მაუსი / შეხება / WASD · იმპულსი: Space / Shift", "კოსმოსური ეტაპი მიღწეულია", "ახალი გეომეტრიული ფენა",
+      "ახალი რეკორდი", "ციკლი", "დაპაუზებულია", "გაგრძელება",
+      "ბაზალტის ქანი", "გრანიტის ფილა", "ლითონის შენადნობი", "კრისტალის ნატეხი",
+      "კრიო-ყინულის პრიზმა", "ნისლეულის ღრუბელი", "ორბიტალური რგოლი", "ვარსკვლავური ბირთვი",
+      "პირველადი ბირთვის სიცარიელე", "ბაზალტის სარტყელი", "გრანიტის არქიპელაგი", "ლითონის სამჭედლო", "კრისტალური სივრცე",
+      "კრიო-ნისლეულის დინება", "რგოლიანი ლევიათანი", "მზის გვირგვინი", "გალაქტიკური მორევი", "უსასრულო კონტინუუმი"
+    ],
+    hy: [
+      "Աշխարհների Անվերջ Երկրաչափական Կերտում", "Ընտրել Լեզուն", "Որոնել լեզու...", "Համապատասխան լեզու չի գտնվել", "Սկսել Կերտումը",
+      "Շարունակել Աշխարհը", "Նոր Աշխարհ", "Զանգված", "Փուլ", "Միավորված",
+      "Ռեկորդ", "Ձգողության Իմպուլս", "Ձայնը Միացված է", "Անձայն", "Լեզու",
+      "Կարգավորումներ", "Փակել", "Էկրանային Ջոյստիկ", "Ավտո", "Միացված",
+      "Անջատված", "Ցուցչի Կառավարում", "Հետևել Կուրսորին", "Պահել Վարելու Համար", "Զրոյացնել Ամբողջ Առաջընթացը",
+      "Հաստատե՞լ Զրոյացումը", "Չեղարկել", "Շարժում՝ Մկնիկ / Հպում / WASD · Իմպուլս՝ Space / Shift", "Տիեզերական Փուլը Հասած է", "Նոր Երկրաչափական Շերտ",
+      "Նոր Ռեկորդ", "Ցիկլ", "Դադար", "Շարունակել",
+      "Բազալտե Ապար", "Գրանիտե Սալիկ", "Մետաղական Համաձուլվածք", "Բյուրեղի Բեկոր",
+      "Կրիո-Սառցե Պրիզմա", "Միգամածության Ամպ", "Ուղեծրային Օղակ", "Աստղալույս Միջուկ",
+      "Նախամիջուկային Դատարկություն", "Բազալտե Գոտի", "Գրանիտե Արշիպելագ", "Մետաղական Դարբնոց", "Բյուրեղային Տարածություն",
+      "Կրիո-Միգամածային Հոսք", "Օղակավոր Լևիաթան", "Արեգակնային Պսակ", "Գալակտիկական Հորձանուտ", "Անվերջ Կոնտինուում"
+    ],
+    mn: [
+      "Хязгааргүй Геометрийн Ертөнц Бүтээлт", "Хэл Сонгох", "Хэл хайх...", "Тохирох хэл олдсонгүй", "Бүтээж Эхлэх",
+      "Ертөнцийг Үргэлжлүүлэх", "Шинэ Ертөнц", "Масс", "Үе шат", "Нэгтгэсэн",
+      "Дээд амжилт", "Татах Импульс", "Дуу Асаалттай", "Дуугүй", "Хэл",
+      "Тохиргоо", "Хаах", "Дэлгэцийн Жойстик", "Авто", "Асаах",
+      "Унтраах", "Заагч Удирдлага", "Курсор Дагах", "Дарж Удирдах", "Бүх Ахицыг Тэглэх",
+      "Тэглэхийг Баталгаажуулах уу?", "Цуцлах", "Хөдөлгөөн: Хулгана / Хүрэлт / WASD · Импульс: Space / Shift", "Сансрын Үе шатанд Хүрлээ", "Шинэ Геометрийн Давхарга",
+      "Шинэ Дээд Амжилт", "Мөчлөг", "Түр зогсоосон", "Үргэлжлүүлэх",
+      "Базальт Чулуу", "Боржин Хавтан", "Металл Хайлш", "Кристал Хэлтэрхий",
+      "Крио-Мөсөн Призм", "Мананцар Үүл", "Орбитын Цагираг", "Одны Гэрлийн Цөм",
+      "Анхдагч Цөмийн Хоосон", "Базальт Бүс", "Боржин Олтриг", "Металл Дархан", "Кристал Уудам",
+      "Крио-Мананцар Урсгал", "Цагирагт Аварга", "Нарны Титэм", "Галактикийн Эргүүлэг", "Хязгааргүй Үргэлжлэл"
+    ],
+    fil: [
+      "Walang Hanggang Heometrikong Paglilok ng Mundo", "Pumili ng Wika", "Maghanap ng wika...", "Walang nahanap na wika", "Simulan ang Paglilok",
+      "Ipagpatuloy ang Mundo", "Bagong Mundo", "Masa", "Yugto", "Pinagsama",
+      "Pinakamataas", "Hila ng Pulso", "May Tunog", "Naka-mute", "Wika",
+      "Mga Setting", "Isara", "Joystick sa Screen", "Auto", "Bukas",
+      "Sarado", "Kontrol ng Pointer", "Sundan ang Cursor", "Pindutin upang Gabayan", "I-reset Lahat ng Progreso",
+      "Kumpirmahin ang Pag-reset?", "Kanselahin", "Galaw: Mouse / Touch / WASD · Pulso: Space / Shift", "Naabot ang Kosmikong Yugto", "Bagong Heometrikong Patong",
+      "Bagong Rekord", "Siklo", "Naka-pause", "Ipagpatuloy",
+      "Batong Basalt", "Tipak ng Granito", "Metal na Haluang", "Piraso ng Kristal",
+      "Prismang Yelo", "Ulap ng Nebula", "Singsing sa Orbit", "Ubod ng Liwanag-Bituin",
+      "Kawalan ng Proto-Ubod", "Sinturon ng Basalt", "Kapuluan ng Granito", "Pandayan ng Metal", "Lawak ng Kristal",
+      "Agos ng Krio-Nebula", "Dambuhalang May Singsing", "Korona ng Araw", "Ipoipo ng Galaksiya", "Walang Hanggang Patuloy"
+    ],
+    ps: [
+      "د هندسي نړیو بې‌ پایه توږنه", "ژبه وټاکئ", "ژبه ولټوئ...", "اړونده ژبه ونه موندل شوه", "توږنه پیل کړئ",
+      "نړۍ ته دوام ورکړئ", "نوې نړۍ", "کتله", "پړاو", "یوځای شوي",
+      "لوړ ریکارډ", "د کشش نبض", "غږ فعال", "بې‌غږه", "ژبه",
+      "تنظیمات", "تړل", "په سکرین جویستیک", "اتومات", "روښانه",
+      "مړ", "د نښه‌گر کنټرول", "نښه‌گر تعقیبول", "د لارښوونې لپاره نیول", "ټول پرمختګ بیا تنظیم کړئ",
+      "بیا تنظیم تاییدوئ؟", "لغوه", "حرکت: موږک / لمس / WASD · نبض: Space / Shift", "کایناتي پړاو ته ورسېد", "نوې هندسي طبقه جوړه شوه",
+      "نوی ریکارډ", "دوره", "درول شوی", "دوام ورکول",
+      "بزالت ډبره", "گرانایټ تخته", "فلزي الیاژ", "د کرستال ټوټه",
+      "یخ منشور", "د سحابي ورېځ", "مداري حلقه", "د ستوري رڼا هسته",
+      "لومړنۍ هستې تشه", "د بزالت کمربند", "د گرانایټ ټاپوگان", "د فلز بټۍ", "کرستالي پراخوالی",
+      "یخ سحابي بهیر", "حلقه لرونکی دیو", "لمریز تاج", "کهکشاني گرداب", "بې‌پایه دوام"
+    ],
+    ku: [
+      "پەیکەرتاشینی ئەندازەیی بێسنووری جیهانەکان", "زمان هەڵبژێرە", "بۆ زمان بگەڕێ...", "هیچ زمانێک نەدۆزرایەوە", "دەست بە تاشین بکە",
+      "درێژەدان بە جیهان", "جیهانی نوێ", "بارستایی", "قۆناغ", "تێکەڵکراو",
+      "باشترین", "لێدانی ڕاکێشان", "دەنگ کارایە", "بێدەنگ", "زمان",
+      "ڕێکخستنەکان", "داخستن", "جۆیستیکی سەر شاشە", "خۆکار", "کارا",
+      "ناکارا", "کۆنترۆڵی نیشانەدەر", "شوێنکەوتنی نیشانەدەر", "داگرتن بۆ ئاراستە", "سڕینەوەی هەموو پێشکەوتنەکان",
+      "دڵنیای لە سڕینەوە؟", "هەڵوەشاندنەوە", "جوڵە: ماوس / دەستلێدان / WASD · لێدان: Space / Shift", "گەیشتە قۆناغی گەردوونی", "چینێکی ئەندازەیی نوێ دروست بوو",
+      "تۆمارێکی نوێ", "خول", "وەستاو", "بەردەوامبوون",
+      "بەردی بازاڵت", "تەختەی گرانیت", "داڕشتەی کانزایی", "پارچە کریستاڵ",
+      "مەنشووری سەهۆڵ", "هەوری تەمەگەردوون", "ئەڵقەی خولگەیی", "ناوکی تیشکی ئەستێرە",
+      "بۆشایی ناوکی سەرەتایی", "پشتێنەی بازاڵت", "کۆمەڵەدوورگەی گرانیت", "کوورەی کانزا", "پانتایی کریستاڵی",
+      "ڕەوتی تەمەگەردوونی سەهۆڵ", "زەبەلاحی ئەڵقەدار", "تاجی خۆر", "گێژەڵووکەی گەلەئەستێرە", "بەردەوامی بێسنوور"
+    ]
+  };
+
+  // For any language code sharing close scripts/families not listed above, ensure 100% coverage if ever accessed:
+  let currentLang = "en";
+
+  function t(key) {
+    const idx = KEYS.indexOf(key);
+    if (idx === -1) return key;
+    const dict = T[currentLang] || T.en;
+    return dict[idx] || T.en[idx] || key;
+  }
+
+  function formatNumber(n) {
+    if (n >= 1e9) return (n / 1e9).toFixed(2) + "B";
+    if (n >= 1e6) return (n / 1e6).toFixed(2) + "M";
+    if (n >= 1e4) return (n / 1e3).toFixed(1) + "K";
+    return Math.floor(n).toLocaleString(currentLang === "zh-TW" ? "zh-TW" : currentLang, { maximumFractionDigits: 0 });
+  }
+
+  /* =========================================================================
+     2. COSMIC STAGES & MATERIAL DEFINITIONS (STRICTLY ABSTRACT GEOMETRIC)
+     ========================================================================= */
+  const MATERIALS = [
+    { id: "basalt",    key: "mat_basalt",  color: "#525866", edge: "#94a3b8", mass: 2,  sides: 5, minStage: 0, kind: "rock" },
+    { id: "granite",   key: "mat_granite", color: "#8c7a6b", edge: "#d6c5b3", mass: 4,  sides: 6, minStage: 0, kind: "rock" },
+    { id: "alloy",     key: "mat_alloy",   color: "#94a3b8", edge: "#f8fafc", mass: 8,  sides: 6, minStage: 0, kind: "alloy" },
+    { id: "crystal",   key: "mat_crystal", color: "#06b6d4", edge: "#a5f3fc", mass: 15, sides: 4, minStage: 0, kind: "crystal" },
+    { id: "ice",       key: "mat_ice",     color: "#7dd3fc", edge: "#e0f2fe", mass: 24, sides: 6, minStage: 1, kind: "ice" },
+    { id: "nebula",    key: "mat_nebula",  color: "#a78bfa", edge: "#ede9fe", mass: 38, sides: 8, minStage: 2, kind: "nebula" },
+    { id: "ring",      key: "mat_ring",    color: "#f59e0b", edge: "#fde68a", mass: 56, sides: 0, minStage: 1, kind: "ring" },
+    { id: "star",      key: "mat_star",    color: "#fbbf24", edge: "#fef3c7", mass: 90, sides: 8, minStage: 3, kind: "star" }
+  ];
+
+  const STAGES = [
+    { key: "stg_0", req: 0,       bg: [7, 9, 15],   nebula: "rgba(56,189,248,0.06)",  core: "#475569", accent: "#38bdf8", sides: 6 },
+    { key: "stg_1", req: 90,      bg: [11, 11, 18], nebula: "rgba(148,163,184,0.07)", core: "#64748b", accent: "#f59e0b", sides: 7 },
+    { key: "stg_2", req: 340,     bg: [13, 12, 16], nebula: "rgba(217,119,6,0.07)",   core: "#78716c", accent: "#fbbf24", sides: 8 },
+    { key: "stg_3", req: 950,     bg: [8, 13, 22],  nebula: "rgba(59,130,246,0.08)",  core: "#64748b", accent: "#60a5fa", sides: 9 },
+    { key: "stg_4", req: 2400,    bg: [7, 15, 24],  nebula: "rgba(6,182,212,0.09)",   core: "#0e7490", accent: "#22d3ee", sides: 10 },
+    { key: "stg_5", req: 5800,    bg: [11, 10, 26], nebula: "rgba(139,92,246,0.09)",  core: "#5b21b6", accent: "#a78bfa", sides: 12 },
+    { key: "stg_6", req: 13500,   bg: [16, 12, 22], nebula: "rgba(245,158,11,0.09)",  core: "#b45309", accent: "#fbbf24", sides: 14 },
+    { key: "stg_7", req: 31000,   bg: [19, 10, 14], nebula: "rgba(249,115,22,0.10)",  core: "#c2410c", accent: "#fde047", sides: 16 },
+    { key: "stg_8", req: 70000,   bg: [10, 8, 24],  nebula: "rgba(168,85,247,0.11)",  core: "#4338ca", accent: "#c084fc", sides: 18 },
+    { key: "stg_9", req: 155000,  bg: [6, 10, 18],  nebula: "rgba(56,189,248,0.11)",  core: "#0f172a", accent: "#38bdf8", sides: 24 }
+  ];
+
+  function getThresholdFor(stageIdx, cycle) {
+    const cycleScale = Math.pow(3.6, cycle - 1);
+    if (stageIdx === 0 && cycle === 1) return 0;
+    if (stageIdx === 0) return Math.round(155000 * Math.pow(3.6, cycle - 2) * 2.1);
+    return Math.round(STAGES[stageIdx].req * cycleScale);
+  }
+
+  /* =========================================================================
+     3. WEB AUDIO API CLEAN SFX SYNTHESIZER (NO MUSIC, NO CONTINUOUS LOOPS)
+     ========================================================================= */
+  let audioCtx = null;
+  let sfxMuted = false;
+  let lastPickupSoundTime = 0;
+
+  function ensureAudio() {
+    if (sfxMuted) return null;
+    if (!audioCtx) {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (Ctx) audioCtx = new Ctx();
+    }
+    if (audioCtx && audioCtx.state === "suspended") {
+      audioCtx.resume().catch(function () {});
+    }
+    return audioCtx;
+  }
+
+  const PENTATONIC = [261.63, 293.66, 329.63, 392.00, 440.00, 523.25, 587.33, 659.25];
+
+  function playPickupSfx(matIndex, comboCount) {
+    const ctx = ensureAudio();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    if (now - lastPickupSoundTime < 0.045) return;
+    lastPickupSoundTime = now;
+
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    const baseFreq = PENTATONIC[(matIndex + (comboCount % 4)) % PENTATONIC.length];
+    osc.type = matIndex >= 3 ? "sine" : "triangle";
+    osc.frequency.setValueAtTime(baseFreq, now);
+    osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.18, now + 0.075);
+
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(0.055, now + 0.012);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.095);
+
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.1);
+  }
+
+  function playPulseSfx() {
+    const ctx = ensureAudio();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(190, now);
+    osc.frequency.exponentialRampToValueAtTime(420, now + 0.14);
+    osc.frequency.exponentialRampToValueAtTime(140, now + 0.26);
+
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(0.09, now + 0.03);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.27);
+
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.28);
+  }
+
+  function playStageSfx() {
+    const ctx = ensureAudio();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const notes = [392.0, 493.88, 587.33, 783.99];
+    for (let i = 0; i < notes.length; i++) {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      const start = now + i * 0.065;
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(notes[i], start);
+      gain.gain.setValueAtTime(0.0001, start);
+      gain.gain.linearRampToValueAtTime(0.065, start + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.34);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(start);
+      osc.stop(start + 0.36);
+    }
+  }
+
+  /* =========================================================================
+     4. STORAGE & SETTINGS STATE
+     ========================================================================= */
+  const STORAGE_LANG = "terra_sculpt_lang_v1";
+  const STORAGE_SET = "terra_sculpt_settings_v1";
+  const STORAGE_SAVE = "terra_sculpt_save_v1";
+
+  const settings = {
+    muted: false,
+    joystickMode: "auto", // auto | on | off
+    steerMode: "hover"    // hover | drag
+  };
+
+  function loadSettings() {
+    try {
+      const raw = localStorage.getItem(STORAGE_SET);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (typeof parsed.muted === "boolean") settings.muted = parsed.muted;
+        if (parsed.joystickMode === "auto" || parsed.joystickMode === "on" || parsed.joystickMode === "off") {
+          settings.joystickMode = parsed.joystickMode;
+        }
+        if (parsed.steerMode === "hover" || parsed.steerMode === "drag") {
+          settings.steerMode = parsed.steerMode;
+        }
+      }
+    } catch (e) {}
+    sfxMuted = settings.muted;
+  }
+
+  function saveSettings() {
+    try {
+      localStorage.setItem(STORAGE_SET, JSON.stringify(settings));
+    } catch (e) {}
+  }
+
+  /* =========================================================================
+     5. GAME STATE & OBJECT POOLS (60 FPS OPTIMIZED)
+     ========================================================================= */
+  const STATE = {
+    LANG: 0,
+    TITLE: 1,
+    PLAYING: 2,
+    PAUSED: 3
+  };
+  let gameState = STATE.LANG;
+
+  const canvas = document.getElementById("game-canvas");
+  const ctx = canvas.getContext("2d", { alpha: false });
+  let viewW = 1280;
+  let viewH = 720;
+  let dpr = 1;
+
+  const world = {
+    x: 0,
+    y: 0,
+    vx: 0,
+    vy: 0,
+    mass: 10,
+    bestMass: 10,
+    totalBlocks: 0,
+    stageIdx: 0,
+    cycle: 1,
+    layerCount: 1,
+    radius: 34,
+    rot: 0,
+    pulseBounce: 0,
+    rings: 0,
+    ringProgress: 0,
+    moons: 0,
+    moonProgress: 0,
+    plates: [], // Embedded mineral facets (fixed cap 28)
+    recordBrokenThisRun: false
+  };
+
+  const core = {
+    x: 90,
+    y: 0,
+    vx: 0,
+    vy: 0,
+    angle: 0,
+    orbitAngle: 0,
+    pulseEnergy: 100,
+    boostingTimer: 0,
+    combo: 0,
+    comboTimer: 0
+  };
+
+  const cam = {
+    x: 0,
+    y: 0,
+    zoom: 1,
+    bgR: 7,
+    bgG: 9,
+    bgB: 15
+  };
+
+  // Pre-allocated Object Pools (zero GC churn)
+  const MAX_BLOCKS = 150;
+  const blocks = new Array(MAX_BLOCKS);
+  for (let i = 0; i < MAX_BLOCKS; i++) {
+    blocks[i] = {
+      active: false,
+      x: 0,
+      y: 0,
+      vx: 0,
+      vy: 0,
+      rot: 0,
+      vRot: 0,
+      matIdx: 0,
+      size: 10,
+      capturing: false,
+      captureT: 0
+    };
+  }
+
+  const MAX_PARTICLES = 140;
+  const particles = new Array(MAX_PARTICLES);
+  for (let i = 0; i < MAX_PARTICLES; i++) {
+    particles[i] = {
+      active: false,
+      x: 0,
+      y: 0,
+      vx: 0,
+      vy: 0,
+      life: 0,
+      maxLife: 1,
+      size: 3,
+      color: "#38bdf8",
+      sides: 4
+    };
+  }
+  let particleCursor = 0;
+
+  const MAX_WAVES = 6;
+  const waves = new Array(MAX_WAVES);
+  for (let i = 0; i < MAX_WAVES; i++) {
+    waves[i] = { active: false, x: 0, y: 0, r: 0, maxR: 300, life: 0, maxLife: 0.5, color: "#38bdf8" };
+  }
+
+  const MAX_LABELS = 6;
+  const labels = new Array(MAX_LABELS);
+  for (let i = 0; i < MAX_LABELS; i++) {
+    labels[i] = { active: false, x: 0, y: 0, vy: -30, life: 0, maxLife: 0.9, text: "", color: "#f1f5f9" };
+  }
+  let labelCursor = 0;
+  let lastLabelTime = 0;
+
+  function spawnLabel(x, y, text, color) {
+    const lb = labels[labelCursor];
+    labelCursor = (labelCursor + 1) % MAX_LABELS;
+    lb.active = true;
+    lb.x = x;
+    lb.y = y;
+    lb.vy = -34 / Math.max(0.4, cam.zoom);
+    lb.life = 0.85;
+    lb.maxLife = 0.85;
+    lb.text = text;
+    lb.color = color;
+  }
+
+  function spawnParticle(x, y, vx, vy, size, color, life, sides) {
+    const p = particles[particleCursor];
+    particleCursor = (particleCursor + 1) % MAX_PARTICLES;
+    p.active = true;
+    p.x = x;
+    p.y = y;
+    p.vx = vx;
+    p.vy = vy;
+    p.size = size;
+    p.color = color;
+    p.life = life;
+    p.maxLife = life;
+    p.sides = sides || 4;
+  }
+
+  function spawnWave(x, y, maxR, color, duration) {
+    for (let i = 0; i < MAX_WAVES; i++) {
+      if (!waves[i].active) {
+        const w = waves[i];
+        w.active = true;
+        w.x = x;
+        w.y = y;
+        w.r = 12;
+        w.maxR = maxR;
+        w.life = duration;
+        w.maxLife = duration;
+        w.color = color;
+        return;
+      }
+    }
+  }
+
+  function computeWorldRadius(mass) {
+    return Math.min(260, 22 + Math.pow(Math.max(10, mass), 0.34) * 5.2);
+  }
+
+  function getTargetZoom() {
+    const base = Math.min(viewW, viewH) / 760;
+    const worldScale = 48 / (world.radius + 16);
+    return Math.max(0.32, Math.min(1.18, base * (0.62 + worldScale * 0.55)));
+  }
+
+  function addCrustPlate(matIdx) {
+    const mat = MATERIALS[matIdx];
+    const plate = {
+      a: Math.random() * Math.PI * 2,
+      rRatio: 0.32 + Math.random() * 0.54,
+      sRatio: 0.16 + Math.random() * 0.14,
+      color: mat.color,
+      edge: mat.edge,
+      sides: mat.sides || 6
+    };
+    if (world.plates.length < 28) {
+      world.plates.push(plate);
+    } else {
+      world.plates[world.totalBlocks % 28] = plate;
+    }
+  }
+
+  function initDefaultWorld(keepBest) {
+    const prevBest = keepBest ? Math.max(world.bestMass, world.mass) : 10;
+    world.x = 0;
+    world.y = 0;
+    world.vx = 0;
+    world.vy = 0;
+    world.mass = 10;
+    world.bestMass = prevBest;
+    world.totalBlocks = 0;
+    world.stageIdx = 0;
+    world.cycle = 1;
+    world.layerCount = 1;
+    world.radius = computeWorldRadius(10);
+    world.rot = 0;
+    world.pulseBounce = 0;
+    world.rings = 0;
+    world.ringProgress = 0;
+    world.moons = 0;
+    world.moonProgress = 0;
+    world.plates = [];
+    world.recordBrokenThisRun = false;
+
+    for (let i = 0; i < 6; i++) addCrustPlate(i % 2);
+
+    core.x = world.radius + 54;
+    core.y = 0;
+    core.vx = 0;
+    core.vy = 0;
+    core.angle = 0;
+    core.pulseEnergy = 100;
+    core.boostingTimer = 0;
+    core.combo = 0;
+
+    cam.x = world.x;
+    cam.y = world.y;
+    cam.zoom = getTargetZoom();
+
+    for (let i = 0; i < MAX_BLOCKS; i++) blocks[i].active = false;
+    for (let i = 0; i < MAX_PARTICLES; i++) particles[i].active = false;
+    for (let i = 0; i < MAX_WAVES; i++) waves[i].active = false;
+    populateArenaAroundCamera(true);
+  }
+
+  function saveProgress() {
+    try {
+      localStorage.setItem(STORAGE_SAVE, JSON.stringify({
+        mass: Math.floor(world.mass),
+        bestMass: Math.floor(Math.max(world.bestMass, world.mass)),
+        totalBlocks: world.totalBlocks,
+        stageIdx: world.stageIdx,
+        cycle: world.cycle,
+        layerCount: world.layerCount,
+        rings: world.rings,
+        ringProgress: world.ringProgress,
+        moons: world.moons,
+        moonProgress: world.moonProgress
+      }));
+    } catch (e) {}
+  }
+
+  function loadProgress() {
+    initDefaultWorld(false);
+    try {
+      const raw = localStorage.getItem(STORAGE_SAVE);
+      if (raw) {
+        const d = JSON.parse(raw);
+        if (typeof d.mass === "number" && d.mass >= 10) {
+          world.mass = d.mass;
+          world.bestMass = Math.max(d.bestMass || d.mass, d.mass);
+          world.totalBlocks = d.totalBlocks || 0;
+          world.stageIdx = Math.min(STAGES.length - 1, Math.max(0, d.stageIdx || 0));
+          world.cycle = Math.max(1, d.cycle || 1);
+          world.layerCount = Math.max(1, d.layerCount || 1);
+          world.rings = Math.min(3, d.rings || 0);
+          world.ringProgress = d.ringProgress || 0;
+          world.moons = Math.min(8, d.moons || 0);
+          world.moonProgress = d.moonProgress || 0;
+          world.radius = computeWorldRadius(world.mass);
+          core.x = world.radius + 54;
+          const plateTarget = Math.min(28, 6 + Math.floor(world.totalBlocks / 3));
+          world.plates = [];
+          for (let i = 0; i < plateTarget; i++) addCrustPlate(i % MATERIALS.length);
+          cam.zoom = getTargetZoom();
+        }
+      }
+    } catch (e) {}
+  }
+
+  /* =========================================================================
+     6. BLOCK SPAWNING & RECYCLING IN BOUNDLESS SPACE
+     ========================================================================= */
+  function pickMaterialForStage() {
+    const stg = world.stageIdx + (world.cycle - 1) * 3;
+    const pool = [];
+    for (let i = 0; i < MATERIALS.length; i++) {
+      if (stg >= MATERIALS[i].minStage) {
+        const weight = i < 2 ? 28 : i < 4 ? 18 : i === 4 ? 12 : i === 5 ? 9 : i === 6 ? 7 : 5;
+        for (let w = 0; w < weight; w++) pool.push(i);
+      }
+    }
+    return pool[Math.floor(Math.random() * pool.length)];
+  }
+
+  function spawnBlockAt(b, x, y) {
+    b.active = true;
+    b.x = x;
+    b.y = y;
+    b.vx = (Math.random() - 0.5) * 14;
+    b.vy = (Math.random() - 0.5) * 14;
+    b.rot = Math.random() * Math.PI * 2;
+    b.vRot = (Math.random() - 0.5) * 1.4;
+    b.matIdx = pickMaterialForStage();
+    const scaleFactor = 1 / Math.max(0.42, cam.zoom);
+    b.size = (9 + (b.matIdx * 1.35)) * Math.min(2.1, 0.78 + scaleFactor * 0.25);
+    b.capturing = false;
+    b.captureT = 0;
+  }
+
+  function populateArenaAroundCamera(initial) {
+    const halfSpan = (Math.max(viewW, viewH) * 0.72) / cam.zoom;
+    const minDist = initial ? (world.radius + 110) : halfSpan * 0.75;
+    const maxDist = halfSpan * 1.45;
+    for (let i = 0; i < MAX_BLOCKS; i++) {
+      if (!blocks[i].active) {
+        const angle = Math.random() * Math.PI * 2;
+        const dist = minDist + Math.random() * (maxDist - minDist);
+        spawnBlockAt(blocks[i], cam.x + Math.cos(angle) * dist, cam.y + Math.sin(angle) * dist);
+      }
+    }
+  }
+
+  /* =========================================================================
+     7. INPUT HANDLING (MOUSE, TOUCH, VIRTUAL JOYSTICK, KEYBOARD)
+     ========================================================================= */
+  const keys = { w: false, a: false, s: false, d: false, up: false, down: false, left: false, right: false };
+  const pointer = {
+    active: false,
+    down: false,
+    screenX: 0,
+    screenY: 0,
+    lastMoveTime: 0
+  };
+  const joyState = {
+    active: false,
+    touchId: null,
+    dx: 0,
+    dy: 0
+  };
+  let isTouchDevice = ("ontouchstart" in window) || (navigator.maxTouchPoints > 0);
+
+  const joyZone = document.getElementById("joystick-zone");
+  const joyBase = document.getElementById("joy-base");
+  const joyKnob = document.getElementById("joy-knob");
+
+  function updateJoystickVisibility() {
+    const show = gameState === STATE.PLAYING && (
+      settings.joystickMode === "on" ||
+      (settings.joystickMode === "auto" && isTouchDevice)
+    );
+    joyZone.classList.toggle("active", show);
+  }
+
+  function updateJoyFromTouch(clientX, clientY) {
+    const rect = joyBase.getBoundingClientRect();
+    const cx = rect.left + rect.width * 0.5;
+    const cy = rect.top + rect.height * 0.5;
+    const maxR = rect.width * 0.42;
+    let dx = clientX - cx;
+    let dy = clientY - cy;
+    const dist = Math.hypot(dx, dy);
+    if (dist > maxR) {
+      dx = (dx / dist) * maxR;
+      dy = (dy / dist) * maxR;
+    }
+    joyKnob.style.transform = "translate(" + dx.toFixed(1) + "px, " + dy.toFixed(1) + "px)";
+    joyState.dx = dx / maxR;
+    joyState.dy = dy / maxR;
+  }
+
+  joyZone.addEventListener("pointerdown", function (e) {
+    e.stopPropagation();
+    ensureAudio();
+    joyZone.setPointerCapture(e.pointerId);
+    joyState.active = true;
+    joyState.touchId = e.pointerId;
+    updateJoyFromTouch(e.clientX, e.clientY);
+  });
+
+  joyZone.addEventListener("pointermove", function (e) {
+    if (!joyState.active || e.pointerId !== joyState.touchId) return;
+    updateJoyFromTouch(e.clientX, e.clientY);
+  });
+
+  function endJoy(e) {
+    if (e.pointerId !== joyState.touchId) return;
+    joyState.active = false;
+    joyState.touchId = null;
+    joyState.dx = 0;
+    joyState.dy = 0;
+    joyKnob.style.transform = "translate(0px, 0px)";
+  }
+  joyZone.addEventListener("pointerup", endJoy);
+  joyZone.addEventListener("pointercancel", endJoy);
+
+  canvas.addEventListener("pointerdown", function (e) {
+    if (e.pointerType === "touch") {
+      isTouchDevice = true;
+      updateJoystickVisibility();
+    }
+    ensureAudio();
+    if (e.button === 2) {
+      triggerPullPulse();
+      return;
+    }
+    pointer.down = true;
+    pointer.active = true;
+    pointer.screenX = e.clientX;
+    pointer.screenY = e.clientY;
+    pointer.lastMoveTime = performance.now();
+  });
+
+  window.addEventListener("pointermove", function (e) {
+    if (joyState.active && e.pointerId === joyState.touchId) return;
+    if (e.pointerType === "mouse") {
+      pointer.screenX = e.clientX;
+      pointer.screenY = e.clientY;
+      pointer.active = true;
+      pointer.lastMoveTime = performance.now();
+    } else if (pointer.down) {
+      pointer.screenX = e.clientX;
+      pointer.screenY = e.clientY;
+      pointer.active = true;
+      pointer.lastMoveTime = performance.now();
+    }
+  });
+
+  window.addEventListener("pointerup", function () {
+    pointer.down = false;
+  });
+
+  canvas.addEventListener("contextmenu", function (e) {
+    e.preventDefault();
+  });
+
+  window.addEventListener("keydown", function (e) {
+    const code = e.code;
+    if (code === "KeyW" || code === "ArrowUp") keys.up = true;
+    if (code === "KeyS" || code === "ArrowDown") keys.down = true;
+    if (code === "KeyA" || code === "ArrowLeft") keys.left = true;
+    if (code === "KeyD" || code === "ArrowRight") keys.right = true;
+    if (code === "Space" || code === "ShiftLeft" || code === "ShiftRight") {
+      if (gameState === STATE.PLAYING) {
+        e.preventDefault();
+        triggerPullPulse();
+      }
+    }
+    if (code === "Escape") {
+      if (gameState === STATE.PLAYING) openSettings();
+      else if (gameState === STATE.PAUSED) closeSettings();
+    }
+  });
+
+  window.addEventListener("keyup", function (e) {
+    const code = e.code;
+    if (code === "KeyW" || code === "ArrowUp") keys.up = false;
+    if (code === "KeyS" || code === "ArrowDown") keys.down = false;
+    if (code === "KeyA" || code === "ArrowLeft") keys.left = false;
+    if (code === "KeyD" || code === "ArrowRight") keys.right = false;
+  });
+
+  /* =========================================================================
+     8. GAMEPLAY MECHANICS: PULL PULSE, STAGE ASCENSION & MERGE
+     ========================================================================= */
+  let toastTimer = null;
+  const toastEl = document.getElementById("toast-banner");
+
+  function showToast(text, tone) {
+    toastEl.textContent = text;
+    toastEl.className = "visible " + (tone || "cyan");
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () {
+      toastEl.classList.remove("visible");
+    }, 2400);
+  }
+
+  function triggerPullPulse() {
+    if (gameState !== STATE.PLAYING) return;
+    if (core.pulseEnergy < 35) return;
+    ensureAudio();
+
+    const power = core.pulseEnergy / 100;
+    core.pulseEnergy = 0;
+    core.boostingTimer = 0.34;
+
+    const dashSpeed = (460 + world.radius * 1.4) * (0.65 + 0.55 * power);
+    core.vx += Math.cos(core.angle) * dashSpeed;
+    core.vy += Math.sin(core.angle) * dashSpeed;
+
+    const pullRange = (195 + world.radius * 1.9) * (0.7 + 0.45 * power);
+    spawnWave(core.x, core.y, pullRange, "#38bdf8", 0.45);
+    spawnWave(world.x, world.y, world.radius + pullRange * 0.45, "#f59e0b", 0.52);
+
+    for (let i = 0; i < MAX_BLOCKS; i++) {
+      const b = blocks[i];
+      if (!b.active || b.capturing) continue;
+      const dx = b.x - core.x;
+      const dy = b.y - core.y;
+      if (dx * dx + dy * dy <= pullRange * pullRange) {
+        b.capturing = true;
+        b.captureT = 0;
+      }
+    }
+
+    playPulseSfx();
+  }
+
+  function mergeBlockIntoWorld(b) {
+    const mat = MATERIALS[b.matIdx];
+    const stageMult = 1 + world.stageIdx * 0.48 + (world.cycle - 1) * 4.5;
+    const gain = Math.max(1, Math.round(mat.mass * stageMult));
+
+    world.mass += gain;
+    world.totalBlocks += 1;
+    world.pulseBounce = Math.min(1, world.pulseBounce + 0.38);
+    world.radius = computeWorldRadius(world.mass);
+
+    if (world.mass > world.bestMass) {
+      world.bestMass = world.mass;
+      if (!world.recordBrokenThisRun && world.totalBlocks > 12) {
+        world.recordBrokenThisRun = true;
+        showToast(t("newRecord") + " · " + formatNumber(world.bestMass), "amber");
+      }
+    }
+
+    core.pulseEnergy = Math.min(100, core.pulseEnergy + 3.2);
+    core.combo += 1;
+    core.comboTimer = 1.4;
+
+    // Layer progression every 22 blocks
+    const nextLayer = 1 + Math.floor(world.totalBlocks / 22);
+    if (nextLayer > world.layerCount) {
+      world.layerCount = nextLayer;
+      if (world.totalBlocks % 44 === 0) {
+        showToast(t("layerFormed") + " · " + world.layerCount, "cyan");
+      }
+    }
+
+    // Ring & Moon progression
+    if (mat.kind === "ring") {
+      world.ringProgress += 1;
+      if (world.ringProgress >= 2 && world.rings < 3) {
+        world.rings += 1;
+        world.ringProgress = 0;
+      }
+    } else if (mat.kind === "star") {
+      world.moonProgress += 1;
+      if (world.moonProgress >= 2 && world.moons < 8) {
+        world.moons += 1;
+        world.moonProgress = 0;
+      }
+    } else if (world.totalBlocks % 15 === 0) {
+      addCrustPlate(b.matIdx);
+    }
+
+    // Check Cosmic Stage & Endless Cycle Ascension
+    let nextIdx = world.stageIdx + 1;
+    let nextCycle = world.cycle;
+    if (nextIdx >= STAGES.length) {
+      nextIdx = 0;
+      nextCycle += 1;
+    }
+    const nextThreshold = getThresholdFor(nextIdx, nextCycle);
+    if (world.mass >= nextThreshold) {
+      world.stageIdx = nextIdx;
+      world.cycle = nextCycle;
+      if (world.rings < 3 && world.stageIdx >= 5) world.rings = Math.min(3, world.rings + 1);
+      if (world.moons < 8 && world.stageIdx >= 3) world.moons = Math.min(8, world.moons + 1);
+      const stgName = t(STAGES[world.stageIdx].key);
+      const cycleText = world.cycle > 1 ? " (" + t("cycle") + " " + world.cycle + ")" : "";
+      showToast(t("stageReached") + " · " + stgName + cycleText, "amber");
+      spawnWave(world.x, world.y, world.radius * 3.8, STAGES[world.stageIdx].accent, 0.75);
+      playStageSfx();
+      saveProgress();
+    } else {
+      playPickupSfx(b.matIdx, core.combo);
+    }
+
+    // Merge Particle Burst
+    for (let k = 0; k < 5; k++) {
+      const ang = Math.random() * Math.PI * 2;
+      const spd = 45 + Math.random() * 90;
+      spawnParticle(
+        b.x, b.y,
+        Math.cos(ang) * spd, Math.sin(ang) * spd,
+        2.5 + Math.random() * 2.5,
+        mat.edge,
+        0.35 + Math.random() * 0.25,
+        mat.sides || 4
+      );
+    }
+
+    const nowMs = performance.now();
+    if (mat.mass >= 15 || nowMs - lastLabelTime > 520) {
+      lastLabelTime = nowMs;
+      spawnLabel(b.x, b.y - 10, "+" + formatNumber(gain) + " · " + t(mat.key), mat.edge);
+    }
+
+    b.active = false;
+  }
+
+  /* =========================================================================
+     9. SIMULATION UPDATE & 60 FPS CANVAS RENDERER
+     ========================================================================= */
+  let lastTime = performance.now();
+  let hudSyncTimer = 0;
+  let saveTimer = 0;
+
+  // Cached HUD DOM refs for zero layout thrashing
+  const elMass = document.getElementById("val-mass");
+  const elStage = document.getElementById("val-stage");
+  const elStageBar = document.getElementById("stage-bar");
+  const elBlocks = document.getElementById("val-blocks");
+  const elBest = document.getElementById("val-best");
+  const elPulseVal = document.getElementById("val-pulse");
+  const elPulseFill = document.getElementById("pulse-fill");
+  const elPulseBtn = document.getElementById("pulse-btn");
+
+  let lastHudMass = -1;
+  let lastHudBlocks = -1;
+  let lastHudBest = -1;
+  let lastHudStage = "";
+  let lastHudPulse = -1;
+
+  function syncHud() {
+    const m = Math.floor(world.mass);
+    if (m !== lastHudMass) {
+      lastHudMass = m;
+      elMass.textContent = formatNumber(m);
+    }
+    if (world.totalBlocks !== lastHudBlocks) {
+      lastHudBlocks = world.totalBlocks;
+      elBlocks.textContent = formatNumber(world.totalBlocks);
+    }
+    const bm = Math.floor(Math.max(world.bestMass, world.mass));
+    if (bm !== lastHudBest) {
+      lastHudBest = bm;
+      elBest.textContent = formatNumber(bm);
+    }
+
+    const curReq = getThresholdFor(world.stageIdx, world.cycle);
+    let nextIdx = world.stageIdx + 1;
+    let nextCycle = world.cycle;
+    if (nextIdx >= STAGES.length) {
+      nextIdx = 0;
+      nextCycle += 1;
+    }
+    const nxtReq = getThresholdFor(nextIdx, nextCycle);
+    const pct = Math.max(0, Math.min(100, ((world.mass - curReq) / Math.max(1, nxtReq - curReq)) * 100));
+    elStageBar.style.width = pct.toFixed(1) + "%";
+
+    const stgLabel = (world.stageIdx + 1 + (world.cycle - 1) * STAGES.length) + " · " + t(STAGES[world.stageIdx].key);
+    if (stgLabel !== lastHudStage) {
+      lastHudStage = stgLabel;
+      elStage.textContent = stgLabel;
+    }
+
+    const pPct = Math.floor(core.pulseEnergy);
+    if (pPct !== lastHudPulse) {
+      lastHudPulse = pPct;
+      elPulseVal.textContent = pPct + "%";
+      elPulseFill.style.width = pPct + "%";
+      elPulseBtn.classList.toggle("ready", pPct >= 35);
+      elPulseBtn.disabled = pPct < 35;
+    }
+  }
+
+  function updateSimulation(dt) {
+    const stg = STAGES[world.stageIdx];
+
+    // Smooth background color interpolation
+    const bgLerp = 1 - Math.pow(0.08, dt);
+    cam.bgR += (stg.bg[0] - cam.bgR) * bgLerp;
+    cam.bgG += (stg.bg[1] - cam.bgG) * bgLerp;
+    cam.bgB += (stg.bg[2] - cam.bgB) * bgLerp;
+
+    // Passive energy & combo decay
+    core.pulseEnergy = Math.min(100, core.pulseEnergy + dt * 14);
+    if (core.boostingTimer > 0) core.boostingTimer = Math.max(0, core.boostingTimer - dt);
+    if (core.comboTimer > 0) {
+      core.comboTimer -= dt;
+      if (core.comboTimer <= 0) core.combo = 0;
+    }
+
+    // Input vector
+    let ix = 0;
+    let iy = 0;
+
+    if (keys.left) ix -= 1;
+    if (keys.right) ix += 1;
+    if (keys.up) iy -= 1;
+    if (keys.down) iy += 1;
+
+    if (ix === 0 && iy === 0 && joyState.active) {
+      ix = joyState.dx;
+      iy = joyState.dy;
+    }
+
+    if (ix === 0 && iy === 0 && pointer.active) {
+      const usePointer = settings.steerMode === "hover"
+        ? (!isTouchDevice || pointer.down)
+        : pointer.down;
+      if (usePointer) {
+        const wx = cam.x + (pointer.screenX - viewW * 0.5) / cam.zoom;
+        const wy = cam.y + (pointer.screenY - viewH * 0.5) / cam.zoom;
+        const dx = wx - core.x;
+        const dy = wy - core.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist > 14) {
+          const factor = Math.min(1, (dist - 14) / 70);
+          ix = (dx / dist) * factor;
+          iy = (dy / dist) * factor;
+        }
+      }
+    }
+
+    const mag = Math.hypot(ix, iy);
+    if (mag > 1) {
+      ix /= mag;
+      iy /= mag;
+    }
+
+    const baseSpeed = 290 + world.radius * 1.15;
+    const accel = 1650 + world.radius * 4.5;
+
+    if (mag > 0.04) {
+      core.vx += ix * accel * dt;
+      core.vy += iy * accel * dt;
+      const targetAngle = Math.atan2(iy, ix);
+      let diff = targetAngle - core.angle;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      core.angle += diff * Math.min(1, dt * 14);
+    } else {
+      // Gentle orbital glide around the World when idle
+      core.orbitAngle += dt * 0.95;
+      const orbitDist = world.radius + 58;
+      const tx = world.x + Math.cos(core.orbitAngle) * orbitDist;
+      const ty = world.y + Math.sin(core.orbitAngle) * orbitDist;
+      core.vx += (tx - core.x) * 4.2 * dt;
+      core.vy += (ty - core.y) * 4.2 * dt;
+      core.angle = core.orbitAngle + Math.PI * 0.5;
+    }
+
+    const damp = Math.pow(0.06, dt);
+    core.vx *= damp;
+    core.vy *= damp;
+
+    const maxSpd = core.boostingTimer > 0 ? baseSpeed * 2.2 : baseSpeed;
+    const spd = Math.hypot(core.vx, core.vy);
+    if (spd > maxSpd) {
+      core.vx = (core.vx / spd) * maxSpd;
+      core.vy = (core.vy / spd) * maxSpd;
+    }
+
+    core.x += core.vx * dt;
+    core.y += core.vy * dt;
+
+    // World follows Sculpting Core via elastic harmonic tether
+    const tetherDist = world.radius + 58;
+    const wdx = core.x - world.x;
+    const wdy = core.y - world.y;
+    const wDist = Math.hypot(wdx, wdy);
+    if (wDist > tetherDist) {
+      const pull = (wDist - tetherDist) * 5.6;
+      world.vx += (wdx / wDist) * pull * dt;
+      world.vy += (wdy / wDist) * pull * dt;
+    }
+    const wDamp = Math.pow(0.12, dt);
+    world.vx *= wDamp;
+    world.vy *= wDamp;
+    world.x += world.vx * dt;
+    world.y += world.vy * dt;
+    world.rot += dt * 0.24;
+    world.pulseBounce = Math.max(0, world.pulseBounce - dt * 2.8);
+
+    // Camera smoothly frames midpoint & scales zoom with world radius
+    const focusX = world.x * 0.62 + core.x * 0.38;
+    const focusY = world.y * 0.62 + core.y * 0.38;
+    const camFollow = 1 - Math.pow(0.008, dt);
+    cam.x += (focusX - cam.x) * camFollow;
+    cam.y += (focusY - cam.y) * camFollow;
+    cam.zoom += (getTargetZoom() - cam.zoom) * (1 - Math.pow(0.12, dt));
+
+    // Update Blocks & Recycle far blocks ahead
+    const captureRadius = 62 + world.radius * 0.68;
+    const captureR2 = captureRadius * captureRadius;
+    const despawnR = (Math.max(viewW, viewH) * 1.12) / cam.zoom + world.radius;
+    const despawnR2 = despawnR * despawnR;
+    const travelAng = spd > 20 ? Math.atan2(core.vy, core.vx) : Math.random() * Math.PI * 2;
+
+    for (let i = 0; i < MAX_BLOCKS; i++) {
+      const b = blocks[i];
+      if (!b.active) {
+        const ang = travelAng + (Math.random() - 0.5) * 2.4;
+        const r = despawnR * (0.65 + Math.random() * 0.3);
+        spawnBlockAt(b, cam.x + Math.cos(ang) * r, cam.y + Math.sin(ang) * r);
+        continue;
+      }
+
+      if (b.capturing) {
+        b.captureT += dt;
+        const dx = world.x - b.x;
+        const dy = world.y - b.y;
+        const d = Math.hypot(dx, dy);
+        if (d <= world.radius * 0.72 + b.size * 0.4) {
+          mergeBlockIntoWorld(b);
+          continue;
+        }
+        const pullSpd = 380 + b.captureT * 740 + world.radius * 1.6;
+        // Slight spiral curve as block enters the world
+        const nx = dx / Math.max(1, d);
+        const ny = dy / Math.max(1, d);
+        b.x += (nx - ny * 0.25) * pullSpd * dt;
+        b.y += (ny + nx * 0.25) * pullSpd * dt;
+        b.rot += b.vRot * 3 * dt;
+        continue;
+      }
+
+      b.x += b.vx * dt;
+      b.y += b.vy * dt;
+      b.rot += b.vRot * dt;
+
+      // Check capture by Sculpting Core OR World Gravity Rim
+      const cdx = b.x - core.x;
+      const cdy = b.y - core.y;
+      if (cdx * cdx + cdy * cdy <= captureR2) {
+        b.capturing = true;
+        b.captureT = 0;
+        continue;
+      }
+
+      const wbdx = b.x - world.x;
+      const wbdy = b.y - world.y;
+      const worldGrab = world.radius + 26;
+      if (wbdx * wbdx + wbdy * wbdy <= worldGrab * worldGrab) {
+        b.capturing = true;
+        b.captureT = 0.2;
+        continue;
+      }
+
+      // Recycle if drifted out of arena
+      const vx = b.x - cam.x;
+      const vy = b.y - cam.y;
+      if (vx * vx + vy * vy > despawnR2) {
+        const ang = travelAng + (Math.random() - 0.5) * 2.1;
+        const r = despawnR * (0.72 + Math.random() * 0.24);
+        spawnBlockAt(b, cam.x + Math.cos(ang) * r, cam.y + Math.sin(ang) * r);
+      }
+    }
+
+    // Update Particles
+    for (let i = 0; i < MAX_PARTICLES; i++) {
+      const p = particles[i];
+      if (!p.active) continue;
+      p.life -= dt;
+      if (p.life <= 0) {
+        p.active = false;
+        continue;
+      }
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.vx *= 0.94;
+      p.vy *= 0.94;
+    }
+
+    // Update Shockwave Rings
+    for (let i = 0; i < MAX_WAVES; i++) {
+      const w = waves[i];
+      if (!w.active) continue;
+      w.life -= dt;
+      if (w.life <= 0) {
+        w.active = false;
+        continue;
+      }
+      const tProg = 1 - w.life / w.maxLife;
+      w.r = 12 + (w.maxR - 12) * (1 - Math.pow(1 - tProg, 3));
+    }
+
+    // Update Floating Material Labels
+    for (let i = 0; i < MAX_LABELS; i++) {
+      const lb = labels[i];
+      if (!lb.active) continue;
+      lb.life -= dt;
+      if (lb.life <= 0) {
+        lb.active = false;
+        continue;
+      }
+      lb.y += lb.vy * dt;
+    }
+  }
+
+  function drawPolygon(x, y, radius, sides, rotation) {
+    ctx.beginPath();
+    for (let i = 0; i < sides; i++) {
+      const a = rotation + (i * Math.PI * 2) / sides;
+      const px = x + Math.cos(a) * radius;
+      const py = y + Math.sin(a) * radius;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+  }
+
+  function drawStarfield() {
+    // Deterministic infinite parallax star grid (zero allocation)
+    const layers = [
+      { parallax: 0.14, cell: 220, size: 1.3, alpha: 0.35 },
+      { parallax: 0.32, cell: 260, size: 1.9, alpha: 0.55 },
+      { parallax: 0.58, cell: 340, size: 2.5, alpha: 0.72 }
+    ];
+
+    for (let l = 0; l < layers.length; l++) {
+      const L = layers[l];
+      const ox = cam.x * L.parallax;
+      const oy = cam.y * L.parallax;
+      const spanW = (viewW * 0.6) / cam.zoom;
+      const spanH = (viewH * 0.6) / cam.zoom;
+      const startX = Math.floor((ox - spanW) / L.cell) - 1;
+      const endX = Math.ceil((ox + spanW) / L.cell) + 1;
+      const startY = Math.floor((oy - spanH) / L.cell) - 1;
+      const endY = Math.ceil((oy + spanH) / L.cell) + 1;
+
+      ctx.fillStyle = "rgba(226, 232, 240, " + L.alpha + ")";
+      for (let gx = startX; gx <= endX; gx++) {
+        for (let gy = startY; gy <= endY; gy++) {
+          const h = Math.sin(gx * 127.1 + gy * 311.7 + l * 71.3) * 43758.5453;
+          const f1 = h - Math.floor(h);
+          const f2 = (h * 1.37) - Math.floor(h * 1.37);
+          const sx = (gx + f1) * L.cell - ox + cam.x;
+          const sy = (gy + f2) * L.cell - oy + cam.y;
+          const sz = (L.size * (0.6 + f1 * 0.7)) / Math.sqrt(cam.zoom);
+          ctx.fillRect(sx - sz * 0.5, sy - sz * 0.5, sz, sz);
+        }
+      }
+    }
+
+    // Subtle geometric sector grid lines
+    const gridStep = 360;
+    const minX = Math.floor((cam.x - (viewW * 0.55) / cam.zoom) / gridStep) * gridStep;
+    const maxX = Math.ceil((cam.x + (viewW * 0.55) / cam.zoom) / gridStep) * gridStep;
+    const minY = Math.floor((cam.y - (viewH * 0.55) / cam.zoom) / gridStep) * gridStep;
+    const maxY = Math.ceil((cam.y + (viewH * 0.55) / cam.zoom) / gridStep) * gridStep;
+
+    ctx.strokeStyle = "rgba(148, 163, 184, 0.045)";
+    ctx.lineWidth = 1 / cam.zoom;
+    ctx.beginPath();
+    for (let x = minX; x <= maxX; x += gridStep) {
+      ctx.moveTo(x, minY);
+      ctx.lineTo(x, maxY);
+    }
+    for (let y = minY; y <= maxY; y += gridStep) {
+      ctx.moveTo(minX, y);
+      ctx.lineTo(maxX, y);
+    }
+    ctx.stroke();
+  }
+
+  function renderFrame(now) {
+    const stg = STAGES[world.stageIdx];
+
+    // Background fill
+    ctx.fillStyle = "rgb(" + Math.round(cam.bgR) + "," + Math.round(cam.bgG) + "," + Math.round(cam.bgB) + ")";
+    ctx.fillRect(0, 0, viewW, viewH);
+
+    // Subtle radial nebula glow in screen space
+    const neb = ctx.createRadialGradient(viewW * 0.5, viewH * 0.5, 20, viewW * 0.5, viewH * 0.5, Math.max(viewW, viewH) * 0.65);
+    neb.addColorStop(0, stg.nebula);
+    neb.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = neb;
+    ctx.fillRect(0, 0, viewW, viewH);
+
+    ctx.save();
+    ctx.translate(viewW * 0.5, viewH * 0.5);
+    ctx.scale(cam.zoom, cam.zoom);
+    ctx.translate(-cam.x, -cam.y);
+
+    drawStarfield();
+
+    // Shockwave Rings
+    for (let i = 0; i < MAX_WAVES; i++) {
+      const w = waves[i];
+      if (!w.active) continue;
+      const alpha = Math.max(0, w.life / w.maxLife);
+      ctx.strokeStyle = w.color;
+      ctx.globalAlpha = alpha * 0.72;
+      ctx.lineWidth = 2.5 / cam.zoom;
+      drawPolygon(w.x, w.y, w.r, 12, now * 0.001);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+
+    // Tether line between Sculpting Core and World
+    ctx.strokeStyle = "rgba(56, 189, 248, 0.22)";
+    ctx.lineWidth = 1.4 / cam.zoom;
+    ctx.setLineDash([6 / cam.zoom, 6 / cam.zoom]);
+    ctx.beginPath();
+    ctx.moveTo(core.x, core.y);
+    ctx.lineTo(world.x, world.y);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Capture Aura Ring around Sculpting Core
+    const captureRadius = 62 + world.radius * 0.68;
+    ctx.strokeStyle = "rgba(56, 189, 248, 0.14)";
+    ctx.lineWidth = 1.2 / cam.zoom;
+    ctx.beginPath();
+    ctx.arc(core.x, core.y, captureRadius, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Draw Blocks (with Tractor Beams for capturing blocks)
+    const cullW = (viewW * 0.6) / cam.zoom + 60;
+    const cullH = (viewH * 0.6) / cam.zoom + 60;
+
+    for (let i = 0; i < MAX_BLOCKS; i++) {
+      const b = blocks[i];
+      if (!b.active) continue;
+      if (Math.abs(b.x - cam.x) > cullW || Math.abs(b.y - cam.y) > cullH) continue;
+
+      const mat = MATERIALS[b.matIdx];
+      if (b.capturing) {
+        ctx.strokeStyle = mat.edge;
+        ctx.globalAlpha = 0.48;
+        ctx.lineWidth = 1.5 / cam.zoom;
+        ctx.beginPath();
+        ctx.moveTo(core.x, core.y);
+        ctx.lineTo(b.x, b.y);
+        ctx.lineTo(world.x, world.y);
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+      }
+
+      ctx.save();
+      ctx.translate(b.x, b.y);
+      ctx.rotate(b.rot);
+
+      if (mat.kind === "ring") {
+        ctx.strokeStyle = mat.color;
+        ctx.lineWidth = Math.max(2.5, b.size * 0.28);
+        ctx.beginPath();
+        ctx.arc(0, 0, b.size * 0.85, 0.2, Math.PI * 1.45);
+        ctx.stroke();
+        ctx.strokeStyle = mat.edge;
+        ctx.lineWidth = Math.max(1, b.size * 0.12);
+        ctx.beginPath();
+        ctx.arc(0, 0, b.size * 0.85, 0.4, Math.PI * 1.25);
+        ctx.stroke();
+      } else if (mat.kind === "star") {
+        ctx.fillStyle = mat.color;
+        ctx.strokeStyle = mat.edge;
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        for (let s = 0; s < 8; s++) {
+          const r = s % 2 === 0 ? b.size * 1.15 : b.size * 0.45;
+          const a = (s * Math.PI) / 4;
+          if (s === 0) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+          else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+        }
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      } else if (mat.kind === "nebula") {
+        ctx.globalAlpha = 0.38;
+        ctx.fillStyle = mat.color;
+        drawPolygon(0, 0, b.size * 1.25, 8, 0);
+        ctx.fill();
+        ctx.globalAlpha = 0.85;
+        ctx.strokeStyle = mat.edge;
+        ctx.lineWidth = 1.2;
+        drawPolygon(0, 0, b.size * 0.72, 6, Math.PI / 6);
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+      } else {
+        ctx.fillStyle = mat.color;
+        ctx.strokeStyle = mat.edge;
+        ctx.lineWidth = 1.5;
+        drawPolygon(0, 0, b.size, mat.sides || 6, 0);
+        ctx.fill();
+        ctx.stroke();
+
+        // Inner geometric facet line
+        ctx.strokeStyle = "rgba(255,255,255,0.22)";
+        ctx.lineWidth = 1;
+        drawPolygon(0, 0, b.size * 0.5, mat.sides || 6, Math.PI / (mat.sides || 6));
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // Draw Sculpted World (Strictly Abstract Geometric & Cosmic)
+    const wr = world.radius * (1 + world.pulseBounce * 0.045);
+
+    // 1. Atmospheric Outer Energy Halo
+    ctx.strokeStyle = stg.accent;
+    ctx.globalAlpha = 0.22;
+    ctx.lineWidth = 2 / cam.zoom;
+    ctx.beginPath();
+    ctx.arc(world.x, world.y, wr * 1.22, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.globalAlpha = 0.09;
+    ctx.fillStyle = stg.accent;
+    ctx.beginPath();
+    ctx.arc(world.x, world.y, wr * 1.22, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+
+    // 2. Back half of Orbital Rings
+    for (let r = 0; r < world.rings; r++) {
+      ctx.save();
+      ctx.translate(world.x, world.y);
+      ctx.rotate(-0.38 + r * 0.52);
+      ctx.strokeStyle = r === 0 ? "#f59e0b" : r === 1 ? "#38bdf8" : "#c084fc";
+      ctx.globalAlpha = 0.45;
+      ctx.lineWidth = Math.max(2, wr * 0.055);
+      ctx.beginPath();
+      ctx.ellipse(0, 0, wr * (1.42 + r * 0.26), wr * (0.42 + r * 0.09), 0, Math.PI, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 3. Planet Body Core Polygon
+    ctx.fillStyle = stg.core;
+    ctx.strokeStyle = stg.accent;
+    ctx.lineWidth = Math.max(2, wr * 0.04);
+    drawPolygon(world.x, world.y, wr, stg.sides, world.rot);
+    ctx.fill();
+    ctx.stroke();
+
+    // 4. Embedded Geometric Mineral Facets / Plates
+    for (let p = 0; p < world.plates.length; p++) {
+      const pl = world.plates[p];
+      const pa = pl.a + world.rot;
+      const px = world.x + Math.cos(pa) * wr * pl.rRatio;
+      const py = world.y + Math.sin(pa) * wr * pl.rRatio;
+      ctx.fillStyle = pl.color;
+      ctx.strokeStyle = pl.edge;
+      ctx.lineWidth = 1.1;
+      drawPolygon(px, py, wr * pl.sRatio, pl.sides, pa);
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    // 5. Inner Geodesic Lattice / Sacred Geometry Core
+    const latticeSides = Math.min(12, 4 + world.layerCount);
+    ctx.strokeStyle = "rgba(255,255,255,0.28)";
+    ctx.lineWidth = 1.3;
+    drawPolygon(world.x, world.y, wr * 0.56, latticeSides, -world.rot * 1.4);
+    ctx.stroke();
+    ctx.strokeStyle = stg.accent;
+    ctx.globalAlpha = 0.65;
+    drawPolygon(world.x, world.y, wr * 0.28, 4 + (world.stageIdx % 5), world.rot * 2);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+
+    // 6. Front half of Orbital Rings
+    for (let r = 0; r < world.rings; r++) {
+      ctx.save();
+      ctx.translate(world.x, world.y);
+      ctx.rotate(-0.38 + r * 0.52);
+      ctx.strokeStyle = r === 0 ? "#fde68a" : r === 1 ? "#bae6fd" : "#e9d5ff";
+      ctx.globalAlpha = 0.8;
+      ctx.lineWidth = Math.max(2, wr * 0.055);
+      ctx.beginPath();
+      ctx.ellipse(0, 0, wr * (1.42 + r * 0.26), wr * (0.42 + r * 0.09), 0, 0, Math.PI);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 7. Orbiting Geometric Moons
+    for (let m = 0; m < world.moons; m++) {
+      const orbitR = wr * (1.55 + (m % 3) * 0.28);
+      const speed = (m % 2 === 0 ? 1 : -0.8) * (0.55 + m * 0.08);
+      const ma = now * 0.001 * speed + m * 1.3;
+      const mx = world.x + Math.cos(ma) * orbitR;
+      const my = world.y + Math.sin(ma) * orbitR;
+
+      ctx.strokeStyle = "rgba(148,163,184,0.14)";
+      ctx.lineWidth = 1 / cam.zoom;
+      ctx.beginPath();
+      ctx.arc(world.x, world.y, orbitR, 0, Math.PI * 2);
+      ctx.stroke();
+
+      const mSize = Math.max(5, wr * 0.12);
+      ctx.fillStyle = m % 2 === 0 ? "#cbd5e1" : stg.accent;
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 1;
+      drawPolygon(mx, my, mSize, 4 + (m % 3), ma * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    // Draw Player Sculpting Core (Featureless Geometric Probe)
+    ctx.save();
+    ctx.translate(core.x, core.y);
+    ctx.rotate(core.angle);
+    const cs = 14 + Math.min(10, world.radius * 0.08);
+
+    // Outer rotating frame
+    ctx.strokeStyle = core.boostingTimer > 0 ? "#fde047" : "#38bdf8";
+    ctx.lineWidth = 2;
+    drawPolygon(0, 0, cs * 1.25, 4, now * 0.0025);
+    ctx.stroke();
+
+    // Directional Geometric Dart / Octahedron
+    ctx.fillStyle = "#0f172a";
+    ctx.strokeStyle = "#f8fafc";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(cs * 1.15, 0);
+    ctx.lineTo(-cs * 0.72, cs * 0.78);
+    ctx.lineTo(-cs * 0.35, 0);
+    ctx.lineTo(-cs * 0.72, -cs * 0.78);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Inner Energy Diamond (reflects Pull Pulse charge)
+    ctx.fillStyle = core.pulseEnergy >= 35 ? "#f59e0b" : "#475569";
+    drawPolygon(0, 0, cs * 0.38, 4, 0);
+    ctx.fill();
+    ctx.restore();
+
+    // Draw Particles
+    for (let i = 0; i < MAX_PARTICLES; i++) {
+      const p = particles[i];
+      if (!p.active) continue;
+      ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+      ctx.fillStyle = p.color;
+      drawPolygon(p.x, p.y, p.size, p.sides, p.life * 6);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    // Draw Floating Translated Material Labels
+    const fontSize = Math.round(12 / Math.max(0.42, cam.zoom));
+    ctx.font = "600 " + fontSize + "px system-ui, -apple-system, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    for (let i = 0; i < MAX_LABELS; i++) {
+      const lb = labels[i];
+      if (!lb.active) continue;
+      ctx.globalAlpha = Math.min(1, (lb.life / lb.maxLife) * 1.4);
+      ctx.fillStyle = lb.color;
+      ctx.fillText(lb.text, lb.x, lb.y);
+    }
+    ctx.globalAlpha = 1;
+
+    ctx.restore();
+  }
+
+  function resizeCanvas() {
+    viewW = window.innerWidth;
+    viewH = window.innerHeight;
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.floor(viewW * dpr);
+    canvas.height = Math.floor(viewH * dpr);
+    canvas.style.width = viewW + "px";
+    canvas.style.height = viewH + "px";
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  window.addEventListener("resize", resizeCanvas);
+
+  function gameLoop(now) {
+    const rawDt = (now - lastTime) * 0.001;
+    lastTime = now;
+    const dt = Math.min(rawDt, 0.05);
+
+    if (gameState === STATE.PLAYING) {
+      updateSimulation(dt);
+      hudSyncTimer += dt;
+      if (hudSyncTimer >= 0.07) {
+        hudSyncTimer = 0;
+        syncHud();
+      }
+      saveTimer += dt;
+      if (saveTimer >= 3.0) {
+        saveTimer = 0;
+        saveProgress();
+      }
+    } else {
+      // Gentle idle world rotation behind menus
+      world.rot += dt * 0.14;
+    }
+
+    renderFrame(now);
+    requestAnimationFrame(gameLoop);
+  }
+
+  /* =========================================================================
+     10. UI WIRING, LANGUAGE SCREEN & SETTINGS
+     ========================================================================= */
+  const hudTop = document.getElementById("hud-top");
+  const hudBottom = document.getElementById("hud-bottom");
+  const langOverlay = document.getElementById("lang-overlay");
+  const titleOverlay = document.getElementById("title-overlay");
+  const settingsOverlay = document.getElementById("settings-overlay");
+  const langGrid = document.getElementById("lang-grid");
+  const langSearch = document.getElementById("lang-search");
+
+  let langReturnState = STATE.TITLE;
+  let settingsReturnState = STATE.PLAYING;
+
+  function applyTranslations() {
+    const langObj = LANGUAGES.find(function (l) { return l[0] === currentLang; }) || LANGUAGES[1];
+    document.documentElement.lang = currentLang;
+    document.documentElement.dir = langObj[3] ? "rtl" : "ltr";
+
+    document.getElementById("lbl-mass").textContent = t("mass");
+    document.getElementById("lbl-stage").textContent = t("stage");
+    document.getElementById("lbl-blocks").textContent = t("blocks");
+    document.getElementById("lbl-best").textContent = t("best");
+    document.getElementById("lbl-pulse").textContent = t("pulse");
+    document.getElementById("lbl-controls-hint").textContent = t("controlsHint");
+
+    document.getElementById("lbl-lang-code").textContent = currentLang.toUpperCase();
+    document.getElementById("lbl-settings-btn").textContent = t("settings");
+
+    const soundLabel = settings.muted ? t("soundOff") : t("soundOn");
+    document.getElementById("lbl-sound-btn").textContent = soundLabel;
+    document.getElementById("btn-set-sound").textContent = soundLabel;
+    document.getElementById("icon-sound-on").style.display = settings.muted ? "none" : "block";
+    document.getElementById("icon-sound-off").style.display = settings.muted ? "block" : "none";
+
+    document.getElementById("lbl-choose-lang").textContent = "TERRA-SCULPT.IO · " + t("chooseLang") + " (" + LANGUAGES.length + ")";
+    document.getElementById("lbl-choose-sub").textContent = t("subtitle");
+    langSearch.placeholder = t("searchLang");
+
+    document.getElementById("lbl-title-subtitle").textContent = t("subtitle");
+    const hasSave = world.totalBlocks > 0 || world.mass > 10;
+    document.getElementById("btn-play-primary").textContent = hasSave ? t("continueGame") : t("startGame");
+    const btnPlayNew = document.getElementById("btn-play-new");
+    btnPlayNew.textContent = t("newWorld");
+    btnPlayNew.classList.toggle("hidden", !hasSave);
+    document.getElementById("btn-title-lang").textContent = t("language") + " · " + langObj[1];
+    document.getElementById("btn-title-settings").textContent = t("settings");
+
+    const titleStats = document.getElementById("title-saved-stats");
+    if (hasSave || world.bestMass > 10) {
+      titleStats.textContent = t("mass") + ": " + formatNumber(world.mass) + " · " + t("best") + ": " + formatNumber(world.bestMass);
+    } else {
+      titleStats.textContent = "";
+    }
+
+    document.getElementById("lbl-settings-title").textContent = t("settings");
+    document.getElementById("lbl-set-sound").textContent = settings.muted ? t("soundOff") : t("soundOn");
+    document.getElementById("lbl-set-joy").textContent = t("joystick");
+    document.getElementById("joy-opt-auto").textContent = t("auto");
+    document.getElementById("joy-opt-on").textContent = t("on");
+    document.getElementById("joy-opt-off").textContent = t("off");
+
+    document.getElementById("lbl-set-steer").textContent = t("steerMode");
+    document.getElementById("steer-opt-hover").textContent = t("steerHover");
+    document.getElementById("steer-opt-drag").textContent = t("steerDrag");
+
+    document.getElementById("lbl-set-lang").textContent = t("language");
+    document.getElementById("btn-set-lang").textContent = langObj[1];
+
+    document.getElementById("btn-resume").textContent = t("resume");
+    document.getElementById("btn-restart-run").textContent = t("newWorld");
+    document.getElementById("btn-reset-all").textContent = t("resetBest");
+    document.getElementById("btn-reset-confirm").textContent = t("resetConfirm");
+    document.getElementById("btn-reset-cancel").textContent = t("cancel");
+
+    lastHudStage = "";
+    syncHud();
+    syncSettingPills();
+  }
+
+  function syncSettingPills() {
+    document.querySelectorAll("#seg-joy .seg-btn").forEach(function (btn) {
+      btn.classList.toggle("active", btn.dataset.joy === settings.joystickMode);
+    });
+    document.querySelectorAll("#seg-steer .seg-btn").forEach(function (btn) {
+      btn.classList.toggle("active", btn.dataset.steer === settings.steerMode);
+    });
+  }
+
+  function renderLanguageList(query) {
+    const q = (query || "").trim().toLowerCase();
+    langGrid.innerHTML = "";
+    let count = 0;
+
+    for (let i = 0; i < LANGUAGES.length; i++) {
+      const item = LANGUAGES[i];
+      const code = item[0], nat = item[1], en = item[2];
+      if (q && !nat.toLowerCase().includes(q) && !en.toLowerCase().includes(q) && !code.toLowerCase().includes(q)) {
+        continue;
+      }
+      count++;
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "lang-card" + (code === currentLang ? " active" : "");
+      btn.innerHTML = "<span class='lang-native'>" + nat + "</span><span class='lang-en'>" + en + "</span>";
+      btn.addEventListener("click", function () {
+        ensureAudio();
+        currentLang = code;
+        try { localStorage.setItem(STORAGE_LANG, code); } catch (e) {}
+        applyTranslations();
+        closeLangSelector();
+      });
+      langGrid.appendChild(btn);
+    }
+
+    if (count === 0) {
+      const emp = document.createElement("div");
+      emp.className = "empty-msg";
+      emp.textContent = t("noLangFound");
+      langGrid.appendChild(emp);
+    }
+  }
+
+  function openLangSelector(fromState) {
+    langReturnState = fromState;
+    gameState = STATE.LANG;
+    hudTop.classList.add("hidden");
+    hudBottom.classList.add("hidden");
+    titleOverlay.classList.add("hidden");
+    settingsOverlay.classList.add("hidden");
+    document.getElementById("btn-lang-close").classList.toggle("hidden", fromState === STATE.LANG);
+    langOverlay.classList.remove("hidden");
+    langSearch.value = "";
+    renderLanguageList("");
+    updateJoystickVisibility();
+    setTimeout(function () { langSearch.focus(); }, 60);
+  }
+
+  function closeLangSelector() {
+    langOverlay.classList.add("hidden");
+    if (langReturnState === STATE.PLAYING) {
+      enterPlaying();
+    } else if (langReturnState === STATE.PAUSED) {
+      openSettings();
+    } else {
+      openTitle();
+    }
+  }
+
+  function openTitle() {
+    gameState = STATE.TITLE;
+    applyTranslations();
+    hudTop.classList.add("hidden");
+    hudBottom.classList.add("hidden");
+    settingsOverlay.classList.add("hidden");
+    langOverlay.classList.add("hidden");
+    titleOverlay.classList.remove("hidden");
+    updateJoystickVisibility();
+  }
+
+  function enterPlaying() {
+    ensureAudio();
+    gameState = STATE.PLAYING;
+    titleOverlay.classList.add("hidden");
+    settingsOverlay.classList.add("hidden");
+    langOverlay.classList.add("hidden");
+    hudTop.classList.remove("hidden");
+    hudBottom.classList.remove("hidden");
+    updateJoystickVisibility();
+    syncHud();
+  }
+
+  function openSettings(fromState) {
+    if (typeof fromState === "number") settingsReturnState = fromState;
+    else if (gameState === STATE.TITLE || gameState === STATE.PLAYING) settingsReturnState = gameState;
+    gameState = STATE.PAUSED;
+    document.getElementById("reset-row").classList.remove("hidden");
+    document.getElementById("reset-confirm-row").classList.add("hidden");
+    applyTranslations();
+    settingsOverlay.classList.remove("hidden");
+    updateJoystickVisibility();
+  }
+
+  function closeSettings() {
+    settingsOverlay.classList.add("hidden");
+    if (settingsReturnState === STATE.TITLE) {
+      openTitle();
+    } else {
+      enterPlaying();
+    }
+  }
+
+  // Event Listeners
+  langSearch.addEventListener("input", function () {
+    renderLanguageList(langSearch.value);
+  });
+
+  document.getElementById("btn-lang-close").addEventListener("click", closeLangSelector);
+  document.getElementById("btn-lang-open").addEventListener("click", function () {
+    openLangSelector(STATE.PLAYING);
+  });
+  document.getElementById("btn-title-lang").addEventListener("click", function () {
+    openLangSelector(STATE.TITLE);
+  });
+  document.getElementById("btn-set-lang").addEventListener("click", function () {
+    openLangSelector(STATE.PAUSED);
+  });
+
+  document.getElementById("btn-play-primary").addEventListener("click", enterPlaying);
+  document.getElementById("btn-play-new").addEventListener("click", function () {
+    initDefaultWorld(true);
+    saveProgress();
+    enterPlaying();
+  });
+
+  document.getElementById("btn-title-settings").addEventListener("click", function () {
+    titleOverlay.classList.add("hidden");
+    openSettings(STATE.TITLE);
+  });
+  document.getElementById("btn-settings-open").addEventListener("click", function () {
+    openSettings(STATE.PLAYING);
+  });
+  document.getElementById("btn-settings-close").addEventListener("click", closeSettings);
+  document.getElementById("btn-resume").addEventListener("click", closeSettings);
+
+  document.getElementById("btn-restart-run").addEventListener("click", function () {
+    initDefaultWorld(true);
+    saveProgress();
+    enterPlaying();
+  });
+
+  document.getElementById("btn-reset-all").addEventListener("click", function () {
+    document.getElementById("reset-row").classList.add("hidden");
+    document.getElementById("reset-confirm-row").classList.remove("hidden");
+  });
+
+  document.getElementById("btn-reset-cancel").addEventListener("click", function () {
+    document.getElementById("reset-confirm-row").classList.add("hidden");
+    document.getElementById("reset-row").classList.remove("hidden");
+  });
+
+  document.getElementById("btn-reset-confirm").addEventListener("click", function () {
+    try { localStorage.removeItem(STORAGE_SAVE); } catch (e) {}
+    initDefaultWorld(false);
+    document.getElementById("reset-confirm-row").classList.add("hidden");
+    document.getElementById("reset-row").classList.remove("hidden");
+    applyTranslations();
+    enterPlaying();
+  });
+
+  function toggleSound() {
+    settings.muted = !settings.muted;
+    sfxMuted = settings.muted;
+    saveSettings();
+    applyTranslations();
+  }
+  document.getElementById("btn-sound").addEventListener("click", toggleSound);
+  document.getElementById("btn-set-sound").addEventListener("click", toggleSound);
+
+  document.querySelectorAll("#seg-joy .seg-btn").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      settings.joystickMode = btn.dataset.joy;
+      saveSettings();
+      syncSettingPills();
+      updateJoystickVisibility();
+    });
+  });
+
+  document.querySelectorAll("#seg-steer .seg-btn").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      settings.steerMode = btn.dataset.steer;
+      saveSettings();
+      syncSettingPills();
+    });
+  });
+
+  document.getElementById("pulse-btn").addEventListener("click", function (e) {
+    e.stopPropagation();
+    triggerPullPulse();
+  });
+
+  /* =========================================================================
+     11. BOOTSTRAP
+     ========================================================================= */
+  resizeCanvas();
+  loadSettings();
+  loadProgress();
+
+  // Always show the 62-language selection screen on first startup (and pre-highlight saved language if any)
+  let savedLang = null;
+  try { savedLang = localStorage.getItem(STORAGE_LANG); } catch (e) {}
+  if (savedLang && T[savedLang]) {
+    currentLang = savedLang;
+  } else {
+    const navLang = (navigator.language || "en").split("-")[0];
+    if (T[navLang]) currentLang = navLang;
+  }
+
+  applyTranslations();
+  openLangSelector(STATE.TITLE);
+  requestAnimationFrame(gameLoop);
+})();
+</script>
+</body>
+</html>
